@@ -14,11 +14,11 @@ AV 信号系統図、機器ラック、3D ルームレイアウトを作成す�
 
 | ファイル | 用途 |
 | --- | --- |
-| `iconic-0.3.0-arm64.dmg` | macOS Apple Silicon：DMG を開き、iconic をアプリケーションフォルダーにドラッグ |
-| `iconic-0.3.0-x64.dmg` | macOS Intel：DMG を開き、iconic をアプリケーションフォルダーにドラッグ |
-| `iconic-0.3.0-x64-Setup.exe` | Windows x64：インストーラーを実行 |
-| `iconic-web-0.3.0.zip` | ポータブル Web サーバー。Node.js 22.20 以降が必要 |
-| `iconic-agent-pack-0.3.0.zip` | AI クライアント用の MCP サーバー、スキル、インストーラー |
+| `iconic-0.4.0-arm64.dmg` | macOS Apple Silicon：DMG を開き、iconic をアプリケーションフォルダーにドラッグ |
+| `iconic-0.4.0-x64.dmg` | macOS Intel：DMG を開き、iconic をアプリケーションフォルダーにドラッグ |
+| `iconic-0.4.0-x64-Setup.exe` | Windows x64：インストーラーを実行 |
+| `iconic-web-0.4.0.zip` | ポータブル Web サーバー。Node.js 22.20 以降が必要 |
+| `iconic-agent-pack-0.4.0.zip` | AI クライアント用の MCP サーバー、スキル、インストーラー |
 | `SHA256SUMS.txt` | ダウンロードファイルの SHA-256 チェックサム |
 
 デスクトップ版には Node ランタイムが同梱されています。**Node.js の別途インストールが必要なのは、Web サーバーまたは MCP エージェントパックを使用する場合です。** 現在のインストーラーは未署名、またはアドホック署名で、macOS の公証は行っていません。macOS によって起動がブロックされた場合は、「システム設定 → プライバシーとセキュリティ → このまま開く」で確認できます。

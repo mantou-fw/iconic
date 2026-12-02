@@ -14,11 +14,11 @@
 
 | 檔案 | 用途 |
 | --- | --- |
-| `iconic-0.3.0-arm64.dmg` | macOS Apple Silicon：開啟 DMG，將 iconic 拖至「應用程式」 |
-| `iconic-0.3.0-x64.dmg` | macOS Intel：開啟 DMG，將 iconic 拖至「應用程式」 |
-| `iconic-0.3.0-x64-Setup.exe` | Windows x64：執行安裝程式 |
-| `iconic-web-0.3.0.zip` | 可攜式網頁伺服器，需要 Node.js 22.20 以上版本 |
-| `iconic-agent-pack-0.3.0.zip` | 提供 AI 用戶端使用的 MCP 伺服器、Skill 與安裝器 |
+| `iconic-0.4.0-arm64.dmg` | macOS Apple Silicon：開啟 DMG，將 iconic 拖至「應用程式」 |
+| `iconic-0.4.0-x64.dmg` | macOS Intel：開啟 DMG，將 iconic 拖至「應用程式」 |
+| `iconic-0.4.0-x64-Setup.exe` | Windows x64：執行安裝程式 |
+| `iconic-web-0.4.0.zip` | 可攜式網頁伺服器，需要 Node.js 22.20 以上版本 |
+| `iconic-agent-pack-0.4.0.zip` | 提供 AI 用戶端使用的 MCP 伺服器、Skill 與安裝器 |
 | `SHA256SUMS.txt` | 下載檔案的 SHA-256 校驗值 |
 
 桌面版已內含 Node 執行環境。**只有網頁伺服器或 MCP Agent pack 需要另外安裝 Node.js。** 目前安裝檔未正式簽署，macOS 版本使用臨時簽署，尚未完成公證。如果 macOS 阻擋開啟下載的 app，可在「系統設定 → 隱私權與安全性 → 強制打開」檢視並允許開啟。

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0 — 2026-12-02
+
+- Added manual 3D room setup and object editing, reusable device definitions and room templates, project archiving and version history preview/retention, and pre-export drawing checks.
+- Exposed read-only project context through MCP and added safe recovery for delayed canvas command outcomes.
+- Shared immutable image assets across project versions, loaded 3D and export features on demand, and improved cable routing and validation performance.
+- Fixed standalone HTML exports: aligned rotated 3D room plan footprints in both the HTML export and editor MiniPlan (#32), preserved embedded `image/apng` data URLs (#33), and localized room plan details across English, Traditional Chinese and Japanese without translating authored names (#34).
+- Fixed undo/redo across editing surfaces, SVG background painting, production CSP image export, project format validation and recovery, and inert project data handling in HTML exports.
+
 ## 0.3.0 — 2026-10-28
 
 - Added a separate Couchbase Lite JavaScript database for each project, a project switcher, autosave status and complete named versions.

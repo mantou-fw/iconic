@@ -14,11 +14,11 @@ Download from [GitHub Releases](https://github.com/mantou-fw/iconic/releases/lat
 
 | File | Use |
 | --- | --- |
-| `iconic-0.3.0-arm64.dmg` | macOS Apple Silicon: open the DMG and drag iconic to Applications |
-| `iconic-0.3.0-x64.dmg` | macOS Intel: open the DMG and drag iconic to Applications |
-| `iconic-0.3.0-x64-Setup.exe` | Windows x64: run the installer |
-| `iconic-web-0.3.0.zip` | Portable web server; Node.js 22.20+ required |
-| `iconic-agent-pack-0.3.0.zip` | MCP server, skill and installer for an AI client |
+| `iconic-0.4.0-arm64.dmg` | macOS Apple Silicon: open the DMG and drag iconic to Applications |
+| `iconic-0.4.0-x64.dmg` | macOS Intel: open the DMG and drag iconic to Applications |
+| `iconic-0.4.0-x64-Setup.exe` | Windows x64: run the installer |
+| `iconic-web-0.4.0.zip` | Portable web server; Node.js 22.20+ required |
+| `iconic-agent-pack-0.4.0.zip` | MCP server, skill and installer for an AI client |
 | `SHA256SUMS.txt` | SHA-256 checksums for the release downloads |
 
 The desktop app bundles its Node runtime. **Node.js is only required separately for the web server or MCP agent pack.** The current installers are unsigned/ad-hoc signed and macOS is not notarized. If macOS blocks opening the downloaded app, review it in System Settings → Privacy & Security → Open Anyway.
