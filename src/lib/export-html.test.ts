@@ -187,10 +187,13 @@ test("keeps inline image data and rejects other image sources and invalid colors
   const image = (id: string, src: string): Node => ({
     id, type: "image", position: { x: 0, y: 0 }, data: { src },
   });
+  // Minimal valid 1x1 PNG bytes carried with the registered APNG media type.
+  const apng = "data:image/apng;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==";
   const html = build({
     nodes: [
       ...nodes,
       image("inline", "data:image/png;base64,AQID"),
+      image("apng", apng),
       image("external", "https://example.invalid/image.png"),
       image("document", "data:text/html;base64,AQID"),
       { id: "zone", type: "zone", position: { x: 0, y: 0 }, data: {
@@ -199,13 +202,60 @@ test("keeps inline image data and rejects other image sources and invalid colors
     ],
     roomItems: [{ ...items[0]!, color: "url(#other)" }],
   });
-  expect(html.match(/<image\b/g)).toHaveLength(1);
+  expect(html.match(/<image\b/g)).toHaveLength(2);
   expect(html).toContain('href="data:image/png;base64,AQID"');
+  expect(html).toContain(`href="${apng}"`);
   expect(html).toContain("映像 &lt;グループ&gt;");
   expect(html).toContain('fill="#0071e3"');
   expect(html).toContain('fill="#94a3b8"');
   expect(html).not.toContain("url(#other)");
   expect(html).not.toContain("example.invalid");
+});
+
+test("matches 3D Top-view yaw orientation in the HTML room plan for +30 and -30 deg", () => {
+  const room = { ...DEFAULT_ROOM, width: 7, depth: 5 };
+  const tablePos = makeRoomItem(
+    { id: "t-pos", kind: "table", label: "Table +30", size: { w: 2, h: 0.75, d: 0.8 }, rotation: 30 },
+    room,
+  );
+  const tableNeg = makeRoomItem(
+    { id: "t-neg", kind: "table", label: "Table -30", size: { w: 2, h: 0.75, d: 0.8 }, rotation: -30 },
+    room,
+  );
+  const html = build({ room, roomItems: [tablePos, tableNeg] });
+  expect(html).toContain('data-id="t-pos" tabindex="0"\n        transform="rotate(-30 355 265)"');
+  expect(html).toContain('data-id="t-neg" tabindex="0"\n        transform="rotate(30 355 265)"');
+  expect(tablePos.rotation).toBe(30);
+  expect(tableNeg.rotation).toBe(-30);
+});
+
+test.each(["en", "zh-Hant", "ja"] as const)("localizes room plan details in %s without translating authored names", async (language) => {
+  const { setLocale, translate } = await import("./i18n");
+  try {
+    setLocale(language);
+    const table = makeRoomItem(
+      { id: "t1", kind: "table", label: "驗收長桌", mount: "floor" },
+      DEFAULT_ROOM,
+    );
+    const html = build({ roomItems: [items[0]!, table] });
+    expect(html).toContain("驗收長桌");
+    expect(html).toContain(translate("Furniture", language));
+    expect(html).toContain(translate("Devices", language));
+    expect(html).toContain(translate("Mount", language));
+    expect(html).toContain(translate("Height", language));
+    expect(html).toContain(translate("Position", language));
+    expect(html).toContain(translate("Size", language));
+    expect(html).toContain(translate("floor", language));
+    if (language !== "en") {
+      expect(html).not.toContain('group("Furniture"');
+      expect(html).not.toContain('"Mount: "');
+      expect(html).not.toContain('"Height: "');
+      expect(html).not.toContain('"Position: "');
+      expect(html).not.toContain('"Size: "');
+    }
+  } finally {
+    setLocale("en");
+  }
 });
 
 test("keeps persisted drawing objects and rendered routes, labels, and arrow directions", () => {

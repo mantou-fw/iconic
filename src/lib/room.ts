@@ -123,6 +123,16 @@ export function defaultHeight(kind: ItemKind, room: RoomSpec): number {
   }
 }
 
+/**
+ * Converts a Three.js Y-up yaw angle (degrees, counter-clockwise when viewed
+ * from +Y down onto the XZ plane) into an SVG `rotate()` angle (degrees,
+ * clockwise with +X right and +Z down) without changing stored yaw values.
+ */
+export function planSvgRotation(yawDegrees: unknown): number {
+  const angle = typeof yawDegrees === "number" && Number.isFinite(yawDegrees) ? yawDegrees : 0;
+  return -angle || 0;
+}
+
 /** Fills in defaults so an agent only has to supply what it cares about. */
 export function makeRoomItem(
   partial: Partial<RoomItem> & { kind: ItemKind; label: string; id: string },

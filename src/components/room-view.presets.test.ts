@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
+import * as THREE from "three";
 
 import { presetCamera, VIEW_PRESETS, type ViewPreset } from "./room-view";
-import { DEFAULT_ROOM } from "@/lib/room";
+import { DEFAULT_ROOM, planSvgRotation } from "@/lib/room";
 
 const room = { ...DEFAULT_ROOM, width: 6, depth: 5, height: 2.7 };
 const cam = (p: ViewPreset) => presetCamera(p, room);
@@ -61,4 +62,34 @@ test("placements scale with the room rather than being fixed", () => {
   const big = presetCamera("front", { ...room, width: 20, depth: 18 });
   const small = presetCamera("front", { ...room, width: 3, depth: 2.5 });
   expect(big.pos[2]!).toBeGreaterThan(small.pos[2]!);
+});
+
+test("2D plan SVG rotation matches the 3D Top camera projection for +30 and -30 deg", () => {
+  const testRoom = { ...DEFAULT_ROOM, width: 7, depth: 5 };
+  const top = presetCamera("top", testRoom);
+  const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
+  camera.position.set(top.pos[0]!, top.pos[1]!, top.pos[2]!);
+  camera.lookAt(top.target[0]!, top.target[1]!, top.target[2]!);
+  camera.updateMatrixWorld();
+  camera.updateProjectionMatrix();
+
+  const projectToSvg = (v: THREE.Vector3) => {
+    const ndc = v.clone().project(camera);
+    // NDC +Y is screen-up; SVG +Y is screen-down.
+    return { x: ndc.x, y: -ndc.y };
+  };
+
+  for (const yaw of [30, -30, 0]) {
+    const center = new THREE.Vector3(testRoom.width / 2, 0.4, testRoom.depth / 2);
+    const axis = new THREE.Vector3(1, 0, 0)
+      .applyEuler(new THREE.Euler(0, THREE.MathUtils.degToRad(yaw), 0))
+      .add(center);
+    const p0 = projectToSvg(center);
+    const p1 = projectToSvg(axis);
+    const threeSlope = (p1.y - p0.y) / (p1.x - p0.x);
+
+    const svgRad = THREE.MathUtils.degToRad(planSvgRotation(yaw));
+    const svgSlope = Math.sin(svgRad) / Math.cos(svgRad);
+    expect(svgSlope).toBeCloseTo(threeSlope, 4);
+  }
 });
