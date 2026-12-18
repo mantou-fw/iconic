@@ -68,6 +68,7 @@ export interface ToolSettings {
   /** Snap node dragging to the grid. */
   snapToGrid: boolean;
   gridSize: number;
+  laneGap?: number;
 }
 
 export const DEFAULT_TOOL_SETTINGS: ToolSettings = {
@@ -79,6 +80,7 @@ export const DEFAULT_TOOL_SETTINGS: ToolSettings = {
   memoColor: "#fef08a",
   snapToGrid: false,
   gridSize: 8,
+  laneGap: 18,
 };
 
 /** The drawing's signal legend, kept alongside the other sticky settings. */

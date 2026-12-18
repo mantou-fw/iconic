@@ -12,9 +12,11 @@ import { cn } from "@/lib/utils";
  * whatever is configured here.
  */
 export function LegendPanel({
+  children,
   signals,
   onChange,
 }: {
+  children?: React.ReactNode;
   signals: SignalDef[];
   onChange: (signals: SignalDef[]) => void;
 }) {
@@ -59,6 +61,7 @@ export function LegendPanel({
             "border border-[var(--hairline)] bg-[var(--glass)] backdrop-blur-xl shadow-[var(--shadow-panel)]",
           )}
         >
+          {children}
           <div className="flex flex-col gap-1">
             {signals.map((s) => (
               <div key={s.key} className="flex items-center gap-1.5">

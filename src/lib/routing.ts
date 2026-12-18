@@ -1,4 +1,4 @@
-import { LANE_GAP } from "./lanes";
+const LANE_GAP = 18;
 import { crossings, type Rect } from "./obstacles";
 import type { Point } from "./stroke";
 
@@ -27,7 +27,7 @@ const same = (a: Point, b: Point) =>
   Math.abs(a.x - b.x) < 0.01 && Math.abs(a.y - b.y) < 0.01;
 
 /** Drops repeated points and merges runs that continue along the same axis. */
-function tidy(raw: Point[]): Point[] {
+export function tidy(raw: Point[]): Point[] {
   const out: Point[] = [];
   for (const p of raw) {
     const last = out[out.length - 1];

@@ -1,5 +1,6 @@
 import { createContext, useContext } from "react";
 
+import type { Route } from "./lanes";
 import type { Side } from "./routing";
 import type { Point } from "./stroke";
 
@@ -11,6 +12,8 @@ type Endpoint = { id?: string; side: Side };
  * every edge can see the whole drawing without duplicating the list onto each
  * one.
  */
+export const RoutesContext = createContext(new Map<string, Route>());
+export const useRoutes = () => useContext(RoutesContext);
 export const ObstaclesContext = createContext<Rect[]>([]);
 export const useObstacles = () => useContext(ObstaclesContext);
 

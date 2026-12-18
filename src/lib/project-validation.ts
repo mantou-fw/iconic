@@ -68,7 +68,7 @@ const edge = z.looseObject({
 const drawing = z.looseObject({ id, points: z.array(position).min(1), color: text, strokeWidth: positive });
 const settings = z.looseObject({
   id: z.literal("tools"), penColor: text, penWidth: positive, textColor: text,
-  textSize: positive, memoColor: text, snapToGrid: z.boolean(), gridSize: positive,
+  textSize: positive, memoColor: text, snapToGrid: z.boolean(), gridSize: positive, laneGap: number.min(4).max(80).optional(),
 }).partial();
 const signal = z.looseObject({ key: id, label: text, short: text, color: text });
 const room = roomDimensionsSchema.extend({

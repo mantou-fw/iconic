@@ -247,3 +247,9 @@ Connected ports cannot change to an incompatible direction.
 Open Drawing checks to keep the inspector beside the canvas. Filter by severity and select an object to locate it. Corrections and undo update the list. Export uses the same rules and still requires a separate confirmation when findings remain.
 
 Choose a side and an order in Port settings to arrange physical jacks. Smaller order numbers appear first. Select the rotated label to edit a top or bottom jack. The side does not change signal direction.
+
+### Cable spacing
+
+Open the legend pencil to adjust the gap between parallel runs. Automatic
+lanes use measured handle positions across the drawing. The inspector flags
+constrained runs. Double-click the relevant bend handle to release a lock.

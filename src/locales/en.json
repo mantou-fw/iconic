@@ -433,5 +433,8 @@
   "Right": "Right",
   "Top": "Top",
   "Bottom": "Bottom",
-  "Automatic": "Automatic"
+  "Automatic": "Automatic",
+  "Cable spacing": "Cable spacing",
+  "Cable spacing is constrained.": "Cable spacing is constrained.",
+  "Reset a manual bend or move the endpoints apart.": "Reset a manual bend or move the endpoints apart."
 }
