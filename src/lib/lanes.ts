@@ -6,7 +6,7 @@ import type { DrawingFinding } from "./drawing-checks";
 
 export type End = Point & { side: Side; id: string };
 export type Run = { id: string; start: End; end: End; midX?: number; midY?: number; label?: string };
-export type Route = ReturnType<typeof avoidObstacles> & { cuts?: import("./jumps").Cuts };
+export type Route = ReturnType<typeof avoidObstacles> & { cuts?: import("./jumps").Cuts; placement?: import("./cable-labels").Placement };
 
 export function endpoint(node?: InternalNode, handle?: string | null): End | undefined {
   if (!node) return;

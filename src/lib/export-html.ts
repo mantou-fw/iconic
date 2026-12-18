@@ -409,17 +409,21 @@ function cableSvg(edge: Edge, ctx: Ctx) {
   const mid = geometry.label ?? geometry.bounds;
   const labelX = finite(mid.x, 0);
   const labelY = finite(mid.y, 0);
-  const labelWidth = label.length * 11 + 10;
+  const labelWidth = geometry.label?.width ?? label.length * 11 + 10;
+  const angle = geometry.label?.angle === -90 ? -90 : 0;
+  const leader = geometry.label?.leader;
+  const w = angle ? 16 : labelWidth, h = angle ? labelWidth : 16;
   const path = esc(geometry.path);
   return {
     bounds: geometry.bounds,
-    labelBounds: label ? { x: labelX - labelWidth / 2, y: labelY - 8, width: labelWidth, height: 16 } : undefined,
+    labelBounds: label ? { x: labelX - w / 2, y: labelY - h / 2, width: w, height: h } : undefined,
     svg: `<g class="cable" data-id="${esc(edge.id)}" data-signal="${esc(signal)}">
   <path d="${path}" fill="none" stroke="${color}" stroke-width="2" ${markerAttributes}/>
   <path d="${path}" fill="none" stroke="transparent" stroke-width="14" class="hit"/>
   ${label
-    ? `<g class="cable-label"><rect x="${labelX - labelWidth / 2}" y="${labelY - 8}"
-        width="${labelWidth}" height="16" rx="4" class="chip"/>
+    ? `${leader ? `<line x1="${leader.x}" y1="${leader.y}" x2="${labelX}" y2="${labelY}" stroke="${color}" stroke-dasharray="3 2"/>` : ""}
+      <g class="cable-label" transform="rotate(${angle} ${labelX} ${labelY})"><rect x="${labelX - labelWidth / 2}" y="${labelY - 8}"
+        width="${labelWidth}" height="16" rx="4" class="chip" style="stroke:${color}"/>
       <text x="${labelX}" y="${labelY + 3}" text-anchor="middle" class="cable-text">${esc(label)}</text></g>`
     : ""}
 </g>`,

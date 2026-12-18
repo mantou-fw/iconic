@@ -95,7 +95,9 @@ export function LabeledEdge({
     () => roundedPath(route.points, corner, route.cuts),
     [route.points, corner, route.cuts],
   );
-  const labelPoint = useMemo(() => midpointOf(route.points), [route.points]);
+  const { placement } = route;
+  const labelPoint = placement ?? midpointOf(route.points);
+  const angle = placement?.vertical && !editing ? -90 : 0;
 
   useEffect(() => {
     if (editing) inputRef.current?.select();
@@ -145,7 +147,7 @@ export function LabeledEdge({
   };
 
   const chip =
-    "rounded-md border bg-[var(--glass)] text-foreground backdrop-blur-md shadow-sm";
+    "whitespace-nowrap rounded-sm border bg-background text-foreground";
 
   const grip = (at: Point, axis: "x" | "y") => (
     <div
@@ -195,19 +197,23 @@ export function LabeledEdge({
         onMouseLeave={() => setHovered(false)}
       />
 
+      {placement?.leader && <line x1={placement.leader.x} y1={placement.leader.y}
+        x2={placement.x} y2={placement.y} stroke={color} strokeDasharray="3 2" pointerEvents="none" />}
       <EdgeLabelRenderer>
         {showHandles && grip(route.handleX, "x")}
         {showHandles && grip(route.handleY, "y")}
 
-        {/* Cable designation — lifted clear of the line so it never covers a
-            grab dot, and in plain foreground ink for contrast in both themes. */}
         <div
           data-export-edge-label={id}
           data-export-x={labelPoint.x}
-          data-export-y={labelPoint.y - 13}
+          data-export-y={labelPoint.y}
+          data-export-angle={angle}
+          data-export-width={placement?.width}
+          data-leader-x={placement?.leader?.x}
+          data-leader-y={placement?.leader?.y}
           className="nodrag nopan absolute"
           style={{
-            transform: `translate(-50%, -50%) translate(${labelPoint.x}px, ${labelPoint.y - 13}px)`,
+            transform: `translate(-50%, -50%) translate(${labelPoint.x}px, ${labelPoint.y}px) rotate(${angle}deg)`,
             pointerEvents: "all",
             zIndex: 1,
           }}
