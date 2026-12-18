@@ -1,3 +1,5 @@
+import { useUpdateNodeInternals } from "@xyflow/react";
+import { portLayout, portSide, stripHeight } from "@/lib/port-layout";
 import { PortSettings } from "./port-settings";
 import { useT } from "@/lib/i18n";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
@@ -24,6 +26,8 @@ export type DevicePort = {
   connector: string;
   signal: SignalType;
   dir: "in" | "out" | "both";
+  side?: "left" | "right" | "top" | "bottom";
+  order?: number;
   capabilities?: {
     protocols?: string[];
     speedMbps?: number;
@@ -163,8 +167,19 @@ function PortRow({
   const t = useT();
   const signals = useSignals();
   const color = signalColor(signals, port.signal);
-  const isIn = port.dir === "in";
+  const side = portSide(port);
+  const isIn = side === "left";
   const [editing, setEditing] = useState(false);
+
+  if (side === "top" || side === "bottom") {
+    return <div className="relative flex min-w-0 flex-1 items-center justify-center">
+      <Handle type={port.dir === "in" ? "target" : "source"} position={side === "top" ? Position.Top : Position.Bottom}
+        id={port.id} style={{ background: color, width: 9, height: 9 }} />
+      <button className="nodrag nopan max-h-14 truncate font-mono text-[10px] [writing-mode:vertical-rl] hover:underline"
+        title={port.label + " · " + port.connector} onClick={() => setEditing(true)}>{port.label || "…"}</button>
+      {editing && <PortSettings port={port} nodeId={nodeId} save={onChange} close={() => setEditing(false)} remove={onRemove} />}
+    </div>;
+  }
 
   const swatch = (
     <button
@@ -212,7 +227,7 @@ function PortRow({
       )}
     >
       <Handle
-        type={isIn ? "target" : "source"}
+        type={port.dir === "in" ? "target" : "source"}
         position={isIn ? Position.Left : Position.Right}
         id={port.id}
         style={{
@@ -294,8 +309,9 @@ function AVDeviceNodeImpl({
     [patch],
   );
 
-  const inputs = data.ports.filter((p) => p.dir === "in");
-  const outputs = data.ports.filter((p) => p.dir !== "in");
+  const layout = portLayout(data.ports);
+  const refresh = useUpdateNodeInternals();
+  useEffect(() => { refresh(id); }, [refresh, id, data.ports]);
 
   const updatePort = (portId: string, p: Partial<DevicePort>) =>
     setPorts(data.ports.map((x) => (x.id === portId ? { ...x, ...p } : x)));
@@ -308,19 +324,27 @@ function AVDeviceNodeImpl({
     ));
   };
 
+  const strip = (ports: DevicePort[]) => ports.length > 0 && (
+    <div className="flex px-2" style={{height: stripHeight}}>
+      {ports.map(port => <PortRow key={port.id} port={port} nodeId={id}
+        onChange={p => updatePort(port.id, p)} onRemove={() => removePort(port.id)} />)}
+    </div>
+  );
   const addPort = (dir: "in" | "out") =>
     setPorts([...data.ports, makePort(dir)]);
 
   return (
     <div
+      style={{ width: layout.width }}
       className={cn(
-        "w-[268px] overflow-hidden rounded-[12px] border border-[var(--hairline)]",
+        "overflow-visible rounded-[12px] border border-[var(--hairline)]",
         "bg-[var(--glass)] text-card-foreground backdrop-blur-xl",
         "shadow-[var(--shadow-card)] transition-shadow duration-150",
         selected &&
           "border-[var(--primary)] shadow-[0_0_0_3px_color-mix(in_srgb,var(--primary)_25%,transparent),var(--shadow-panel)]",
       )}
     >
+      {strip(layout.top)}
       {/* Title block — reference designator, description, make/model */}
       <div className="border-b border-[var(--hairline)] bg-black/[0.03] px-2 py-1.5 dark:bg-white/[0.04]">
         <div className="flex items-center gap-1.5">
@@ -363,15 +387,15 @@ function AVDeviceNodeImpl({
         </div>
       </div>
 
-      {/* Port field — inputs left, outputs right, per drawing convention */}
+      {/* Physical placement is independent of cable direction. */}
       {data.provenance && <ImportEvidence provenance={data.provenance} />}
       <div className="grid grid-cols-2 py-0.5">
         <div className="border-r border-[var(--hairline)]">
           <div className="px-2 pt-1 pb-0.5 text-[9px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/70">
             {" "}
-            {t("In")}{" "}
+            {t("Left")}{" "}
           </div>
-          {inputs.map((port) => (
+          {layout.left.map((port) => (
             <PortRow
               key={port.id}
               port={port}
@@ -390,9 +414,9 @@ function AVDeviceNodeImpl({
         <div>
           <div className="px-2 pt-1 pb-0.5 text-right text-[9px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/70">
             {" "}
-            {t("Out")}{" "}
+            {t("Right")}{" "}
           </div>
-          {outputs.map((port) => (
+          {layout.right.map((port) => (
             <PortRow
               key={port.id}
               port={port}
@@ -409,6 +433,7 @@ function AVDeviceNodeImpl({
           </button>
         </div>
       </div>
+      {strip(layout.bottom)}
     </div>
   );
 }

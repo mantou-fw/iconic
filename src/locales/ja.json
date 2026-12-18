@@ -426,5 +426,12 @@
   "Edit the cable label to assign an ID.": "ケーブルラベルに ID を設定してください。",
   "Give each cable a different ID.": "ケーブルごとに異なる ID を設定してください。",
   "Check the ports or document the converter below.": "ポートを確認するか下に変換器を記録してください。",
-  "All severities": "すべての重大度"
+  "All severities": "すべての重大度",
+  "Port side": "ポート位置",
+  "Order": "順序",
+  "Left": "左",
+  "Right": "右",
+  "Top": "上",
+  "Bottom": "下",
+  "Automatic": "自動"
 }

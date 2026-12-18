@@ -33,7 +33,7 @@ import type { TitleBlockData } from "@/components/nodes/title-block";
 
 /* ---------------------------------------------------------------- layout */
 
-const W = 268;
+import { portLayout, portSide, stripHeight } from "./port-layout";
 const HEADER_H = 44;
 const COLHEAD_H = 16;
 const ROW_H = 26;
@@ -41,12 +41,10 @@ const PAD_B = 8;
 
 const deviceHeight = (d: AVDeviceData) => {
   const ports = d.ports ?? [];
-  const rows = Math.max(
-    ports.filter((p) => p.dir === "in").length,
-    ports.filter((p) => p.dir !== "in").length,
-    1,
-  );
-  return HEADER_H + COLHEAD_H + rows * ROW_H + PAD_B;
+  const groups = portLayout(ports);
+  const rows = Math.max(groups.left.length, groups.right.length, 1);
+  return HEADER_H + COLHEAD_H + rows * ROW_H + PAD_B +
+    (groups.top.length ? stripHeight : 0) + (groups.bottom.length ? stripHeight : 0);
 };
 
 const portY = (index: number) =>
@@ -109,14 +107,14 @@ function finite(value: unknown, fallback?: number) {
 
 const deviceOf = (n: Node) => n.data as unknown as AVDeviceData;
 
-function portIndex(ports: DevicePort[], id: unknown, dir: "in" | "out") {
-  return ports.filter((p) => (p.dir === "in") === (dir === "in")).findIndex((p) => p.id === id);
+function stripX(width: number, count: number, i: number) {
+  return 9 + (width - 18) * (i + 0.5) / count;
 }
 
 const rackUnits = (value: unknown) => Math.min(100, Math.max(1, Math.floor(finite(value, 24))));
 
 function nodeSize(node: Node) {
-  if (node.type === "database") return { w: W, h: deviceHeight(deviceOf(node)) };
+  if (node.type === "database") return { w: portLayout(deviceOf(node).ports ?? []).width, h: deviceHeight(deviceOf(node)) };
   const defaults = {
     zone: [460, 320],
     rack: [302, 32 + rackUnits(node.data.units) * 15],
@@ -156,10 +154,18 @@ function deviceSvg(
 ) {
   const d = deviceOf(n);
   const ports = d.ports ?? [];
-  const ins = ports.filter((p) => p.dir === "in");
-  const outs = ports.filter((p) => p.dir !== "in");
+  const { left: ins, right: outs, top, bottom, width: W } = portLayout(ports);
+  const origin = at;
+  at = { ...origin, y: origin.y + (top.length ? stripHeight : 0) };
   const h = deviceHeight(d);
   const mid = at.x + W / 2;
+  const strip = (list: DevicePort[], above: boolean) => list.map((p, i) => {
+    const x = at.x + stripX(W, list.length, i);
+    const y = origin.y + (above ? 0 : h);
+    const cy = y + (above ? 36 : -36);
+    return `<circle cx="${x}" cy="${y}" r="4.5" fill="${signalColor(signals, p.signal)}" stroke="white"/>
+      <text class="port" text-anchor="middle" transform="translate(${x} ${cy}) rotate(90)">${esc(fit(p.label, 9))}</text>`;
+  }).join("");
 
   const row = (p: DevicePort, i: number, dir: "in" | "out") => {
     const y = at.y + portY(i);
@@ -181,16 +187,17 @@ function deviceSvg(
   };
 
   return `<g class="device" data-id="${esc(n.id)}" tabindex="0">
-  <rect class="device-body" x="${at.x}" y="${at.y}" width="${W}" height="${h}" rx="12"/>
+  <rect class="device-body" x="${at.x}" y="${origin.y}" width="${W}" height="${h}" rx="12"/>
+  ${strip(top, true)}${strip(bottom, false)}
   <path d="M ${at.x} ${at.y + HEADER_H} H ${at.x + W}" class="rule"/>
   <rect x="${at.x + 6}" y="${at.y + 7}" width="64" height="15" rx="5" class="tagbox"/>
   <text x="${at.x + 38}" y="${at.y + 18}" class="tag" text-anchor="middle">${esc(d.tag)}</text>
   <text x="${at.x + 78}" y="${at.y + 18.5}" class="dev-name">${esc(fit(d.name, 22))}</text>
   <text x="${at.x + 8}" y="${at.y + 36}" class="meta">${esc(fit(d.manufacturer, 18))}</text>
   <text x="${at.x + W - 8}" y="${at.y + 36}" class="meta mono" text-anchor="end">${esc(fit(d.model, 16))}</text>
-  <text x="${at.x + 8}" y="${at.y + HEADER_H + 12}" class="colhead">IN</text>
-  <text x="${at.x + W - 8}" y="${at.y + HEADER_H + 12}" class="colhead" text-anchor="end">OUT</text>
-  <path d="M ${mid} ${at.y + HEADER_H} V ${at.y + h}" class="rule"/>
+  <text x="${at.x + 8}" y="${at.y + HEADER_H + 12}" class="colhead">${esc(t("Left"))}</text>
+  <text x="${at.x + W - 8}" y="${at.y + HEADER_H + 12}" class="colhead" text-anchor="end">${esc(t("Right"))}</text>
+  <path d="M ${mid} ${at.y + HEADER_H} V ${origin.y + h - (bottom.length ? stripHeight : 0)}" class="rule"/>
   ${ins.map((p, i) => row(p, i, "in")).join("")}
   ${outs.map((p, i) => row(p, i, "out")).join("")}
 </g>`;
@@ -311,10 +318,17 @@ function edgeAnchor(node: Node, handle: string | null | undefined, output: boole
   const { w, h } = nodeSize(node);
   if (node.type === "database") {
     const ports = deviceOf(node).ports ?? [];
-    output = ports.find(p => p.id === handle)?.dir !== "in";
-    const i = portIndex(ports, handle, output ? "out" : "in");
-    if (i === -1) return null;
-    return { x: at.x + (output ? w : 0), y: at.y + portY(i), side: output ? Position.Right : Position.Left };
+    const port = ports.find(p => p.id === handle);
+    if (!port) return null;
+    const side = portSide(port);
+    const groups = portLayout(ports);
+    const i = groups[side].indexOf(port);
+    if (side === "top" || side === "bottom") return {
+      x: at.x + stripX(w, groups[side].length, i), y: at.y + (side === "top" ? 0 : h),
+      side: side === "top" ? Position.Top : Position.Bottom,
+    };
+    return { x: at.x + (side === "right" ? w : 0), y: at.y + portY(i) + (groups.top.length ? stripHeight : 0),
+      side: side === "right" ? Position.Right : Position.Left };
   }
   const side = Object.values(Position).find((value) => handle === value || handle?.startsWith(value + "-"))
     ?? (output ? Position.Right : Position.Left);

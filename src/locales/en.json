@@ -426,5 +426,12 @@
   "Edit the cable label to assign an ID.": "Edit the cable label to assign an ID.",
   "Give each cable a different ID.": "Give each cable a different ID.",
   "Check the ports or document the converter below.": "Check the ports or document the converter below.",
-  "All severities": "All severities"
+  "All severities": "All severities",
+  "Port side": "Port side",
+  "Order": "Order",
+  "Left": "Left",
+  "Right": "Right",
+  "Top": "Top",
+  "Bottom": "Bottom",
+  "Automatic": "Automatic"
 }
