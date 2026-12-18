@@ -436,5 +436,6 @@
   "Automatic": "自動",
   "Cable spacing": "ケーブル間隔",
   "Cable spacing is constrained.": "ケーブルの間隔を確保できません。",
-  "Reset a manual bend or move the endpoints apart.": "手動の折れ点をリセットするか端点間を広げてください。"
+  "Reset a manual bend or move the endpoints apart.": "手動の折れ点をリセットするか端点間を広げてください。",
+  "Line jumps": "交差ジャンプ"
 }

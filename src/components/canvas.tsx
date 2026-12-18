@@ -75,6 +75,7 @@ import {
   makeZoneData,
   ZONE_COLORS,
 } from "@/components/nodes/zone-node";
+import { lineJumps } from "@/lib/jumps";
 import { assignLanes, measuredRuns } from "@/lib/lanes";
 import { RoutesContext, ObstaclesContext, type Rect } from "@/lib/obstacles";
 import { DeviceLinkReview, type PendingLink } from "@/components/device-link-review";
@@ -1025,6 +1026,11 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
   const plan = useMemo(() => assignLanes(measuredRuns(edges, measured), obstacles, settings.laneGap),
     [edges, measured, obstacles, settings.laneGap]);
 
+  const routed = useMemo(() => {
+    const jumps = lineJumps(plan.routes, settings.lineJumps);
+    return new Map([...plan.routes].map(([id, route]) => [id, { ...route, cuts: jumps.get(id) }]));
+  }, [plan, settings.lineJumps]);
+
   // Viewport changes are deliberately outside the inspection inputs.
   const [inspect] = useState(createInspector);
   const inspecting = review !== null;
@@ -1509,9 +1515,9 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
   const [history] = useState(createDocumentHistory);
   const historyGroup = useRef<{ pointer?: symbol; typing?: symbol }>({});
   const snapshot: Snapshot = useMemo(() => ({
-    schematic: { nodes, edges, signals, grid: { snapToGrid: settings.snapToGrid, gridSize: settings.gridSize, laneGap: settings.laneGap } },
+    schematic: { nodes, edges, signals, grid: { snapToGrid: settings.snapToGrid, gridSize: settings.gridSize, laneGap: settings.laneGap, lineJumps: settings.lineJumps } },
     room: { room, items: roomItems },
-  }), [nodes, edges, signals, settings.snapToGrid, settings.gridSize, settings.laneGap, room, roomItems]);
+  }), [nodes, edges, signals, settings.snapToGrid, settings.gridSize, settings.laneGap, settings.lineJumps, room, roomItems]);
 
   const editGroup = () => historyGroup.current.typing ?? historyGroup.current.pointer;
   useLayoutEffect(() => {
@@ -1929,7 +1935,7 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
         >
-          <RoutesContext.Provider value={plan.routes}>
+          <RoutesContext.Provider value={routed}>
           <ObstaclesContext.Provider value={obstacles}>
             <SignalsContext.Provider value={signals}>
               <ReactFlow
@@ -2000,6 +2006,11 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
                         {t("Cable spacing")} · {settings.laneGap ?? 18}
                         <input type="range" min={4} max={80} value={settings.laneGap ?? 18}
                           onChange={e => setSettings({ ...settings, laneGap: e.target.valueAsNumber })} />
+                      </label>
+                      <label className="my-2 flex items-center gap-2 text-xs">
+                        <input type="checkbox" checked={settings.lineJumps ?? true}
+                          onChange={e => setSettings({ ...settings, lineJumps: e.target.checked })} />
+                        {t("Line jumps")}
                       </label>
                     </LegendPanel>
                   </div>

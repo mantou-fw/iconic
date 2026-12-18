@@ -69,6 +69,7 @@ export interface ToolSettings {
   snapToGrid: boolean;
   gridSize: number;
   laneGap?: number;
+  lineJumps?: boolean;
 }
 
 export const DEFAULT_TOOL_SETTINGS: ToolSettings = {
@@ -81,6 +82,7 @@ export const DEFAULT_TOOL_SETTINGS: ToolSettings = {
   snapToGrid: false,
   gridSize: 8,
   laneGap: 18,
+  lineJumps: true,
 };
 
 /** The drawing's signal legend, kept alongside the other sticky settings. */

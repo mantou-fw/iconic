@@ -436,5 +436,6 @@
   "Automatic": "自動",
   "Cable spacing": "線纜間距",
   "Cable spacing is constrained.": "線纜間距受限。",
-  "Reset a manual bend or move the endpoints apart.": "請重設手動彎位或拉開兩端距離。"
+  "Reset a manual bend or move the endpoints apart.": "請重設手動彎位或拉開兩端距離。",
+  "Line jumps": "交叉跳線橋"
 }
