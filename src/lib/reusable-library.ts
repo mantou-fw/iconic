@@ -84,6 +84,8 @@ export function instantiateDevice(definition: AVDeviceData, tag: string, nextId:
       const matched = previous.find(item => (item.libraryPortId ?? item.id) === key);
       const copy = structuredClone(port);
       delete copy.assignment;
+      if (matched?.side) copy.side = matched.side;
+      if (matched?.order !== undefined) copy.order = matched.order;
       if (matched?.assignment) copy.assignment = { ...matched.assignment };
       return { ...copy, id: matched?.id ?? nextId(), libraryPortId: key };
     }),

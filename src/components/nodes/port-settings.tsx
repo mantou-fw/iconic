@@ -4,10 +4,12 @@ import { useReactFlow } from "@xyflow/react";
 import { useT } from "@/lib/i18n";
 import type { DevicePort } from "./av-device-node";
 
-type Props = { nodeId: string; port: DevicePort; save: (patch: Partial<DevicePort>) => void; close: () => void };
+import { useSignals } from "@/lib/signal-types";
+type Props = { remove?: () => void; nodeId: string; port: DevicePort; save: (patch: Partial<DevicePort>) => void; close: () => void };
 
-export function PortSettings({ nodeId, port, save, close }: Props) {
+export function PortSettings({ nodeId, port, save, close, remove }: Props) {
   const t = useT();
+  const signals = useSignals();
   const dialog = useRef<HTMLDialogElement>(null);
   const { getEdges } = useReactFlow();
   const edges = getEdges();
@@ -24,6 +26,8 @@ export function PortSettings({ nodeId, port, save, close }: Props) {
           const numeric = (key: string) => value(key) ? Number(value(key)) : undefined;
           const role = value("role") as "source" | "sink" | "";
           save({
+            side: (value("side") || undefined) as DevicePort["side"], order: numeric("order"),
+            label: value("label"), connector: value("connector"), signal: value("signal"),
             dir: value("dir") as DevicePort["dir"],
             capabilities: {
               protocols: [...new Set(value("protocols").split(",").map(s => s.trim()).filter(Boolean))],
@@ -35,6 +39,17 @@ export function PortSettings({ nodeId, port, save, close }: Props) {
           close();
         }}>
         <strong>{t("Port settings")} · {port.label}</strong>
+        <label>{t("Label")}<input name="label" defaultValue={port.label} /></label>
+        <label>{t("Connector type (optional)")}<input name="connector" defaultValue={port.connector} /></label>
+        <label>{t("Signal")}<select name="signal" defaultValue={port.signal}>{signals.map(s =>
+          <option key={s.key} value={s.key}>{s.label}</option>)}</select></label>
+        <div className="flex gap-3">
+          <label>{t("Port side")}<select name="side" defaultValue={port.side ?? ""}>
+            <option value="">{t("Automatic")}</option>
+            {["Left","Right","Top","Bottom"].map(side => <option key={side} value={side.toLowerCase()}>{t(side)}</option>)}
+          </select></label>
+          <label>{t("Order")}<input className="w-20" name="order" type="number" min="0" defaultValue={port.order} /></label>
+        </div>
         <select name="dir" aria-label={t("Port settings")} defaultValue={port.dir}>
           <option value="in" disabled={edges.some(e => e.source === nodeId && e.sourceHandle === port.id)}>{t("Input")}</option>
           <option value="out" disabled={edges.some(e => e.target === nodeId && e.targetHandle === port.id)}>{t("Output")}</option>
@@ -51,6 +66,7 @@ export function PortSettings({ nodeId, port, save, close }: Props) {
         <label>{t("Project IP address")}<input name="ip" defaultValue={port.assignment?.address} /></label>
         <label>VLAN<input type="number" min="1" max="4094" name="vlan" defaultValue={port.assignment?.vlan} /></label>
         <div className="flex justify-end gap-4">
+          {remove && <button type="button" onClick={remove}>{t("Remove port")}</button>}
           <button type="button" onClick={close}>{t("Cancel")}</button>
           <button className="rounded bg-primary px-3 py-1 text-primary-foreground">{t("Apply")}</button>
         </div>

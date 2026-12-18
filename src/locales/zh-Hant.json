@@ -426,5 +426,12 @@
   "Edit the cable label to assign an ID.": "請編輯線纜標籤以設定編號。",
   "Give each cable a different ID.": "請為每條線纜設定不同的編號。",
   "Check the ports or document the converter below.": "請檢查連接埠或在下方記錄轉換器。",
-  "All severities": "所有嚴重程度"
+  "All severities": "所有嚴重程度",
+  "Port side": "連接埠位置",
+  "Order": "順序",
+  "Left": "左側",
+  "Right": "右側",
+  "Top": "上方",
+  "Bottom": "下方",
+  "Automatic": "自動"
 }

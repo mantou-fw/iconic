@@ -12,6 +12,7 @@ const note = z.looseObject({ text, color: text.optional(), fontSize: positive.op
 
 const port = z.looseObject({
   id, label: text, dir: z.enum(["in", "out", "both"]), libraryPortId: id.optional(),
+  side: z.enum(["left", "right", "top", "bottom"]).optional(), order: number.int().nonnegative().optional(),
   capabilities: z.object({
     protocols: z.array(id).optional(), speedMbps: positive.optional(),
     power: z.object({ role: z.enum(["source", "sink"]), watts: number.nonnegative().optional() }).optional(),
