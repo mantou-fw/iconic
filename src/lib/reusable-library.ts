@@ -26,7 +26,7 @@ const contentSchema = z.discriminatedUnion("kind", [
     const checked = parseProject(JSON.stringify({ ...base, signals: content.signals,
       nodes: [{ id: "definition", type: "database", position: { x: 0, y: 0 }, data: content.device }],
     }));
-    return { kind: "device", device: checked.nodes[0]!.data as unknown as AVDeviceData, signals: checked.signals ?? [] };
+    return deviceDefinition(checked.nodes[0]!.data as unknown as AVDeviceData, checked.signals ?? []);
   }
   const checked = parseProject(JSON.stringify({ ...base, room: content.room, roomItems: content.items }));
   if (!checked.room) throw new Error("Room template details are missing.");
@@ -70,7 +70,7 @@ export function deviceDefinition(device: AVDeviceData, signals: SignalDef[]): Li
   const available = new Set(device.ports.map(port => port.signal));
   const copied = structuredClone(device);
   copied.ports = copied.ports.map(port => {
-    const { libraryPortId, ...fields } = port;
+    const { libraryPortId, assignment, ...fields } = port;
     return { ...fields, id: libraryPortId ?? fields.id };
   });
   return { kind: "device", device: copied, signals: structuredClone(signals.filter(signal => available.has(signal.key))) };
@@ -81,8 +81,11 @@ export function instantiateDevice(definition: AVDeviceData, tag: string, nextId:
     ...structuredClone(definition), tag,
     ports: definition.ports.map(port => {
       const key = port.libraryPortId ?? port.id;
-      const matched = previous.find(item => (item.libraryPortId ?? item.id) === key && item.dir === port.dir);
-      return { ...port, id: matched?.id ?? nextId(), libraryPortId: key };
+      const matched = previous.find(item => (item.libraryPortId ?? item.id) === key);
+      const copy = structuredClone(port);
+      delete copy.assignment;
+      if (matched?.assignment) copy.assignment = { ...matched.assignment };
+      return { ...copy, id: matched?.id ?? nextId(), libraryPortId: key };
     }),
   };
 }

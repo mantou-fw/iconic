@@ -399,5 +399,16 @@
   "Height": "高度",
   "Position": "位置",
   "table": "桌面",
-  "rack": "機櫃"
+  "rack": "機櫃",
+  "Port settings": "連接埠設定",
+  "Bidirectional": "雙向",
+  "Protocols (comma separated)": "協定（逗號分隔）",
+  "Link speed (Mbps)": "連線速度 (Mbps)",
+  "Power role": "供電角色",
+  "Supplies power": "供電",
+  "Receives power": "受電",
+  "Power (W)": "功率 (W)",
+  "Project IP address": "專案 IP 位址",
+  "Unknown": "未知",
+  "Apply": "套用"
 }

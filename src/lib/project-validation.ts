@@ -11,7 +11,12 @@ const position = z.looseObject({ x: number, y: number });
 const note = z.looseObject({ text, color: text.optional(), fontSize: positive.optional() });
 
 const port = z.looseObject({
-  id, label: text, dir: z.enum(["in", "out"]),
+  id, label: text, dir: z.enum(["in", "out", "both"]), libraryPortId: id.optional(),
+  capabilities: z.object({
+    protocols: z.array(id).optional(), speedMbps: positive.optional(),
+    power: z.object({ role: z.enum(["source", "sink"]), watts: number.nonnegative().optional() }).optional(),
+  }).optional(),
+  assignment: z.object({ address: text.optional(), vlan: z.number().int().min(1).max(4094).optional() }).optional(),
   connector: text.optional(), signal: id.optional(),
 });
 const device = z.looseObject({
@@ -135,7 +140,10 @@ export function validateGraph(project: ProjectShape) {
       const handles: DeviceHandles = { in: new Set(), out: new Set() };
       if (value.data.ports) {
         unique(value.data.ports, (entry) => entry.id, `nodes[${index}].data.ports`);
-        for (const port of value.data.ports) handles[port.dir].add(port.id);
+        for (const port of value.data.ports) {
+          if (port.dir !== "out") handles.in.add(port.id);
+          if (port.dir !== "in") handles.out.add(port.id);
+        }
       } else {
         value.data.fields?.forEach((field, fieldIndex) => {
           if (field.id) handles[fieldIndex % 2 === 1 ? "out" : "in"].add(field.id);

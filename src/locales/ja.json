@@ -399,5 +399,16 @@
   "Height": "高さ",
   "Position": "位置",
   "table": "テーブル",
-  "rack": "ラック"
+  "rack": "ラック",
+  "Port settings": "ポート設定",
+  "Bidirectional": "双方向",
+  "Protocols (comma separated)": "プロトコル（カンマ区切り）",
+  "Link speed (Mbps)": "リンク速度 (Mbps)",
+  "Power role": "給電の役割",
+  "Supplies power": "給電",
+  "Receives power": "受電",
+  "Power (W)": "電力 (W)",
+  "Project IP address": "プロジェクトの IP アドレス",
+  "Unknown": "不明",
+  "Apply": "適用"
 }

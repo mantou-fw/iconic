@@ -399,5 +399,16 @@
   "Height": "Height",
   "Position": "Position",
   "table": "table",
-  "rack": "rack"
+  "rack": "rack",
+  "Port settings": "Port settings",
+  "Bidirectional": "Bidirectional",
+  "Protocols (comma separated)": "Protocols (comma separated)",
+  "Link speed (Mbps)": "Link speed (Mbps)",
+  "Power role": "Power role",
+  "Supplies power": "Supplies power",
+  "Receives power": "Receives power",
+  "Power (W)": "Power (W)",
+  "Project IP address": "Project IP address",
+  "Unknown": "Unknown",
+  "Apply": "Apply"
 }

@@ -1,6 +1,8 @@
+import { orientConnection } from "@/lib/port-connection";
 import { useT } from "@/lib/i18n";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
+  ConnectionMode,
   ReactFlow,
   ReactFlowProvider,
   Background,
@@ -750,12 +752,15 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
   /* ------------------------------------------------------------ wiring */
 
   const onConnect: OnConnect = useCallback(
-    (connection: Connection) =>
+    (raw: Connection) => {
+      const connection = orientConnection(raw, rf.getNode);
+      if (!connection) return;
       setEdges((eds) =>
         addEdge(connection, eds).map((e) =>
           decorateEdge(e, rf.getNodes(), signals),
         ),
-      ),
+      );
+    },
     [setEdges, rf, signals],
   );
 
@@ -1051,9 +1056,9 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
       if (node?.type !== "database") throw new Error("Device not found.");
       const existing = normalizeDeviceData(node.data);
       const next = instantiateDevice(content.device, existing.tag, nextId, existing.ports);
-      const valid = new Set(next.ports.map(port => port.id));
-      if (rf.getEdges().some(edge => (edge.source === target && !valid.has(edge.sourceHandle ?? ""))
-        || (edge.target === target && !valid.has(edge.targetHandle ?? "")))) {
+      const valid = new Map(next.ports.map(port => [port.id, port.dir]));
+      if (rf.getEdges().some(edge => (edge.source === target && !["out", "both"].includes(valid.get(edge.sourceHandle ?? "") ?? ""))
+        || (edge.target === target && !["in", "both"].includes(valid.get(edge.targetHandle ?? "") ?? "")))) {
         throw new Error("This version would remove a connected port.");
       }
       setNodes(current => current.map(item => item.id === target ? { ...item, data: next } : item));
@@ -1152,6 +1157,7 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
                 id: p.id,
                 label: p.label,
                 dir: p.dir,
+                capabilities: p.capabilities, assignment: p.assignment,
                 signal: p.signal,
                 connector: p.connector,
               })),
@@ -1413,7 +1419,7 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
 
           const pick = (node: Node, dir: "in" | "out", want?: string) => {
             const ports = (dataOf(node).ports ?? []).filter(
-              (p) => p.dir === dir,
+              (p) => p.dir === dir || p.dir === "both",
             );
             if (!want) return ports[0];
             const exact = ports.find((port) => port.id === want);
@@ -1926,6 +1932,8 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
                 edges={laneEdges}
                 onNodesChange={onNodesChange}
                 onEdgesChange={onEdgesChange}
+                connectionMode={ConnectionMode.Loose}
+                isValidConnection={link => !!orientConnection(link, rf.getNode)}
                 onConnect={onConnect}
                 onPaneClick={onPaneClick}
                 onNodeDragStop={onNodeDragStop}

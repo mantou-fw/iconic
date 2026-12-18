@@ -1,3 +1,4 @@
+import { PortSettings } from "./port-settings";
 import { useT } from "@/lib/i18n";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { Handle, Position, useReactFlow, type NodeProps } from "@xyflow/react";
@@ -22,7 +23,13 @@ export type DevicePort = {
   label: string;
   connector: string;
   signal: SignalType;
-  dir: "in" | "out";
+  dir: "in" | "out" | "both";
+  capabilities?: {
+    protocols?: string[];
+    speedMbps?: number;
+    power?: { role: "source" | "sink"; watts?: number };
+  };
+  assignment?: { address?: string; vlan?: number };
 };
 
 export type AVDeviceData = {
@@ -157,6 +164,7 @@ function PortRow({
   const signals = useSignals();
   const color = signalColor(signals, port.signal);
   const isIn = port.dir === "in";
+  const [editing, setEditing] = useState(false);
 
   const swatch = (
     <button
@@ -228,6 +236,13 @@ function PortRow({
           {swatch}
         </>
       )}
+      <button type="button" title={t("Port settings")} aria-label={t("Port settings") + " " + port.label}
+        onClick={() => setEditing(true)}
+        className={cn("nodrag nopan absolute top-1 bg-background px-1 text-[10px] focus:opacity-100 group-hover:opacity-100",
+          port.dir !== "both" && "opacity-0", isIn ? "right-4" : "left-4")}>
+        {port.dir === "both" ? "↔" : "⚙"}
+      </button>
+      {editing && <PortSettings port={port} nodeId={nodeId} save={onChange} close={() => setEditing(false)} />}
       <button
         title={t("Remove port")}
         onClick={onRemove}
@@ -280,7 +295,7 @@ function AVDeviceNodeImpl({
   );
 
   const inputs = data.ports.filter((p) => p.dir === "in");
-  const outputs = data.ports.filter((p) => p.dir === "out");
+  const outputs = data.ports.filter((p) => p.dir !== "in");
 
   const updatePort = (portId: string, p: Partial<DevicePort>) =>
     setPorts(data.ports.map((x) => (x.id === portId ? { ...x, ...p } : x)));
