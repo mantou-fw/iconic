@@ -14,7 +14,7 @@ import {
   snap,
   type Side,
 } from "@/lib/routing";
-import { useObstacles } from "@/lib/obstacles";
+import { useRoutes, useObstacles } from "@/lib/obstacles";
 import { useResolvedTheme } from "@/lib/theme";
 import type { Point } from "@/lib/stroke";
 
@@ -60,9 +60,10 @@ export function LabeledEdge({
   // CAD polylines mitre; the app's default look softens them.
   const corner = useResolvedTheme() === "autocad" ? 0 : 8;
 
+  const planned = useRoutes().get(id);
   const route = useMemo(
     () =>
-      avoidObstacles(
+      planned ?? avoidObstacles(
         { x: sourceX, y: sourceY },
         { x: targetX, y: targetY },
         sourcePosition as Side,
@@ -74,6 +75,7 @@ export function LabeledEdge({
         { sourceId: source, targetId: target },
       ),
     [
+      planned,
       obstacles,
       source,
       target,

@@ -433,5 +433,8 @@
   "Right": "右",
   "Top": "上",
   "Bottom": "下",
-  "Automatic": "自動"
+  "Automatic": "自動",
+  "Cable spacing": "ケーブル間隔",
+  "Cable spacing is constrained.": "ケーブルの間隔を確保できません。",
+  "Reset a manual bend or move the endpoints apart.": "手動の折れ点をリセットするか端点間を広げてください。"
 }

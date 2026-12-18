@@ -3,6 +3,7 @@ import { compareStored } from "@/lib/version-diff";
 import { useT } from "@/lib/i18n";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
+  useStore,
   ConnectionMode,
   ReactFlow,
   ReactFlowProvider,
@@ -74,8 +75,8 @@ import {
   makeZoneData,
   ZONE_COLORS,
 } from "@/components/nodes/zone-node";
-import { assignLanes } from "@/lib/lanes";
-import { ObstaclesContext, type Rect } from "@/lib/obstacles";
+import { assignLanes, measuredRuns } from "@/lib/lanes";
+import { RoutesContext, ObstaclesContext, type Rect } from "@/lib/obstacles";
 import { DeviceLinkReview, type PendingLink } from "@/components/device-link-review";
 import { DeviceIdentityContext } from "@/components/device-identity-context";
 import { allocateTag, deviceIdentities, displayDeviceTag, deviceLinkNeedsReview, matchDevice, migrateDeviceLink, tagKey } from "@/lib/device-identity";
@@ -1007,18 +1008,35 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
     else onExportImage(exportState.format);
   };
 
+  /** Device rectangles the router steers cables around. */
+  const obstacles = useMemo<Rect[]>(
+    () =>
+      nodes.filter(isObstacle).map((n) => {
+        const at = absolutePosition(n, nodes);
+        const { w, h } = sizeOf(n);
+        return { id: n.id, x: at.x, y: at.y, w, h };
+      }),
+    [nodes],
+  );
+
+  // Subscribe to measured handle positions, independently of the viewport transform.
+  const measured = useStore(state => Array.from(state.nodeLookup.values()),
+    (a, b) => a.length === b.length && a.every((n, i) => n === b[i]));
+  const plan = useMemo(() => assignLanes(measuredRuns(edges, measured), obstacles, settings.laneGap),
+    [edges, measured, obstacles, settings.laneGap]);
+
   // Viewport changes are deliberately outside the inspection inputs.
   const [inspect] = useState(createInspector);
   const inspecting = review !== null;
-  const findings = useMemo(() => inspecting ? inspect(nodes, edges, roomItems) : [],
-    [inspect, inspecting, nodes, edges, roomItems]);
+  const findings = useMemo(() => inspecting ? [...inspect(nodes, edges, roomItems), ...plan.warnings] : [],
+    [inspect, inspecting, nodes, edges, roomItems, plan]);
   const exportFormat = (format: Exclude<typeof review, "drawing" | null>) => {
     if (format === "xlsx") onExportXlsx();
     else if (format === "html") onExportHtml();
     else onExportImage(format);
   };
   const requestExport = (format: Exclude<typeof review, "drawing" | null>) => {
-    if (inspect(nodes, edges, roomItems).length) setReview(format);
+    if (plan.warnings.length || inspect(nodes, edges, roomItems).length) setReview(format);
     else exportFormat(format);
   };
   const jumpToFinding = (finding: DrawingFinding) => {
@@ -1491,9 +1509,9 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
   const [history] = useState(createDocumentHistory);
   const historyGroup = useRef<{ pointer?: symbol; typing?: symbol }>({});
   const snapshot: Snapshot = useMemo(() => ({
-    schematic: { nodes, edges, signals, grid: { snapToGrid: settings.snapToGrid, gridSize: settings.gridSize } },
+    schematic: { nodes, edges, signals, grid: { snapToGrid: settings.snapToGrid, gridSize: settings.gridSize, laneGap: settings.laneGap } },
     room: { room, items: roomItems },
-  }), [nodes, edges, signals, settings.snapToGrid, settings.gridSize, room, roomItems]);
+  }), [nodes, edges, signals, settings.snapToGrid, settings.gridSize, settings.laneGap, room, roomItems]);
 
   const editGroup = () => historyGroup.current.typing ?? historyGroup.current.pointer;
   useLayoutEffect(() => {
@@ -1748,20 +1766,6 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
     [panel, rf],
   );
 
-  /** Fan-out lanes are derived per render — never stored on the edge. */
-  const laneEdges = useMemo(() => assignLanes(edges, nodes), [edges, nodes]);
-
-  /** Device rectangles the router steers cables around. */
-  const obstacles = useMemo<Rect[]>(
-    () =>
-      nodes.filter(isObstacle).map((n) => {
-        const at = absolutePosition(n, nodes);
-        const { w, h } = sizeOf(n);
-        return { id: n.id, x: at.x, y: at.y, w, h };
-      }),
-    [nodes],
-  );
-
   const isSelect = tool === "select";
 
   return (
@@ -1925,6 +1929,7 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
         >
+          <RoutesContext.Provider value={plan.routes}>
           <ObstaclesContext.Provider value={obstacles}>
             <SignalsContext.Provider value={signals}>
               <ReactFlow
@@ -1936,7 +1941,7 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
                   "controls.fitView.ariaLabel": t("Fit view"),
                 }}
                 nodes={nodes}
-                edges={laneEdges}
+                edges={edges}
                 onNodesChange={onNodesChange}
                 onEdgesChange={onEdgesChange}
                 connectionMode={ConnectionMode.Loose}
@@ -1990,12 +1995,19 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
               over the zoom controls and swallow their clicks. */}
                 <Panel position="bottom-left" className="pointer-events-none">
                   <div className="pointer-events-auto ml-12">
-                    <LegendPanel signals={signals} onChange={setSignals} />
+                    <LegendPanel signals={signals} onChange={setSignals}>
+                      <label className="flex items-center justify-between text-xs">
+                        {t("Cable spacing")} · {settings.laneGap ?? 18}
+                        <input type="range" min={4} max={80} value={settings.laneGap ?? 18}
+                          onChange={e => setSettings({ ...settings, laneGap: e.target.valueAsNumber })} />
+                      </label>
+                    </LegendPanel>
                   </div>
                 </Panel>
               </ReactFlow>
             </SignalsContext.Provider>
           </ObstaclesContext.Provider>
+          </RoutesContext.Provider>
 
           {/* Live pen stroke, drawn in screen space above the graph. */}
           {preview.length > 1 && (
