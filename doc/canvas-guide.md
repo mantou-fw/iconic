@@ -253,3 +253,7 @@ Choose a side and an order in Port settings to arrange physical jacks. Smaller o
 Open the legend pencil to adjust the gap between parallel runs. Automatic
 lanes use measured handle positions across the drawing. The inspector flags
 constrained runs. Double-click the relevant bend handle to release a lock.
+
+### Line jumps
+
+Toggle Line jumps in the legend editor. A horizontal arch and a gap in the vertical stroke mark unconnected crossings. This display option leaves the actual cables unchanged.

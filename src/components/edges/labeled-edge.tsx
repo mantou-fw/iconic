@@ -61,7 +61,7 @@ export function LabeledEdge({
   const corner = useResolvedTheme() === "autocad" ? 0 : 8;
 
   const planned = useRoutes().get(id);
-  const route = useMemo(
+  const route = useMemo<import("@/lib/lanes").Route>(
     () =>
       planned ?? avoidObstacles(
         { x: sourceX, y: sourceY },
@@ -92,8 +92,8 @@ export function LabeledEdge({
   );
 
   const path = useMemo(
-    () => roundedPath(route.points, corner),
-    [route.points, corner],
+    () => roundedPath(route.points, corner, route.cuts),
+    [route.points, corner, route.cuts],
   );
   const labelPoint = useMemo(() => midpointOf(route.points), [route.points]);
 
@@ -185,7 +185,7 @@ export function LabeledEdge({
       <BaseEdge id={id} path={path} markerEnd={markerEnd} style={style} />
       {/* Wide invisible stroke: hover target and click surface for the cable. */}
       <path
-        d={path}
+        d={roundedPath(route.points, corner)}
         fill="none"
         stroke="transparent"
         strokeWidth={16}

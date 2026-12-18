@@ -1,3 +1,4 @@
+import type { Cuts } from "./jumps";
 const LANE_GAP = 18;
 import { crossings, type Rect } from "./obstacles";
 import type { Point } from "./stroke";
@@ -175,17 +176,37 @@ export function avoidObstacles(
 }
 
 /** Renders a polyline with softly rounded corners. */
-export function roundedPath(points: Point[], radius = 8): string {
+export function roundedPath(points: Point[], radius = 8, cuts?: Cuts): string {
   if (points.length < 2) return "";
   let d = `M ${points[0]!.x} ${points[0]!.y}`;
 
+  function bridge(index: number) {
+    const list = cuts?.get(index);
+    if (!list?.length) return;
+    const a = points[index]!, b = points[index+1]!;
+    const forward = b.x > a.x || b.y > a.y;
+    for (const cut of forward ? list : [...list].reverse()) {
+      const r = cut.radius, step = forward ? r : -r;
+      if (cut.arc) {
+        d += ` L ${cut.at-step} ${a.y} A ${r} ${r} 0 0 ${forward ? 1 : 0} ${cut.at+step} ${a.y}`;
+      } else {
+        d += ` L ${a.x} ${cut.at-step} M ${a.x} ${cut.at+step}`;
+      }
+    }
+  }
+  function space(index: number, point: Point) {
+    const list = cuts?.get(index);
+    if (!list?.length) return Infinity;
+    return Math.min(...list.map(c => Math.abs((c.arc ? point.x : point.y) - c.at) - c.radius));
+  }
   for (let i = 1; i < points.length - 1; i++) {
+    bridge(i - 1);
     const p = points[i]!;
     const prev = points[i - 1]!;
     const next = points[i + 1]!;
     const inLen = Math.hypot(p.x - prev.x, p.y - prev.y);
     const outLen = Math.hypot(next.x - p.x, next.y - p.y);
-    const r = Math.min(radius, inLen / 2, outLen / 2);
+    const r = Math.min(radius, inLen / 2, outLen / 2, space(i-1, p), space(i, p));
 
     if (r < 0.5) {
       d += ` L ${p.x} ${p.y}`;
@@ -202,6 +223,7 @@ export function roundedPath(points: Point[], radius = 8): string {
     d += ` L ${a.x} ${a.y} Q ${p.x} ${p.y} ${b.x} ${b.y}`;
   }
 
+  bridge(points.length - 2);
   const last = points[points.length - 1]!;
   return `${d} L ${last.x} ${last.y}`;
 }
