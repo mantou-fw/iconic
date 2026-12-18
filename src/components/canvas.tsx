@@ -1,5 +1,7 @@
 import { orientConnection } from "@/lib/port-connection";
 import { compareStored } from "@/lib/version-diff";
+import { SheetFrame, SheetPanel } from "./sheet-panel";
+import { frame, type Sheet, type Bounds } from "@/lib/sheet";
 import { useT } from "@/lib/i18n";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
@@ -242,6 +244,8 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
   const [tool, setTool] = useState<Tool>("select");
+  const [sheetBounds, setSheetBounds] = useState<Bounds>();
+  const [draftSheet, setDraftSheet] = useState<Sheet>();
   const [settings, setSettings] = useState<ToolSettings>(DEFAULT_TOOL_SETTINGS);
   const [signals, setSignals] = useState<SignalDef[]>(DEFAULT_SIGNALS);
   const [loaded, setLoaded] = useState(false);
@@ -968,16 +972,21 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
 
   /* ---------------------------------------------------------- printing */
 
+  const openSheet = async () => {
+    const { measureDrawing } = await imageExportFeature.load();
+    setSheetBounds(measureDrawing(rf.getNodes(), rf.getZoom()));
+  };
+  const activeSheet = sheetBounds ? draftSheet : settings.sheet;
   const onExportImage = useCallback(
     (format: ImageFormat) => {
       reloadTask.dismiss();
       void exportTask.run(format, async (signal) => {
         const { exportDrawing } = await imageExportFeature.load();
         if (signal.aborted) return;
-        await exportDrawing({ nodes: rf.getNodes(), zoom: rf.getZoom(), format, signal });
+        await exportDrawing({ nodes: rf.getNodes(), zoom: rf.getZoom(), format, signal, sheet: settings.sheet });
       });
     },
-    [rf, exportTask, reloadTask],
+    [rf, exportTask, reloadTask, settings.sheet],
   );
 
   const onExportHtml = useCallback(() => {
@@ -1520,9 +1529,9 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
   const [history] = useState(createDocumentHistory);
   const historyGroup = useRef<{ pointer?: symbol; typing?: symbol }>({});
   const snapshot: Snapshot = useMemo(() => ({
-    schematic: { nodes, edges, signals, grid: { snapToGrid: settings.snapToGrid, gridSize: settings.gridSize, laneGap: settings.laneGap, lineJumps: settings.lineJumps } },
+    schematic: { nodes, edges, signals, grid: { snapToGrid: settings.snapToGrid, gridSize: settings.gridSize, laneGap: settings.laneGap, lineJumps: settings.lineJumps, sheet: settings.sheet } },
     room: { room, items: roomItems },
-  }), [nodes, edges, signals, settings.snapToGrid, settings.gridSize, settings.laneGap, settings.lineJumps, room, roomItems]);
+  }), [nodes, edges, signals, settings.snapToGrid, settings.gridSize, settings.laneGap, settings.lineJumps, settings.sheet, room, roomItems]);
 
   const editGroup = () => historyGroup.current.typing ?? historyGroup.current.pointer;
   useLayoutEffect(() => {
@@ -1840,7 +1849,15 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
           )}
           {saveStatus === 'error' && <><p>{t(saveError)}</p><button className="underline" onClick={() => void flush().catch(() => undefined)}>{t('Retry save')}</button></>}
         </div>
+        {sheetBounds && <SheetPanel initial={settings.sheet} bounds={sheetBounds}
+          preview={setDraftSheet} close={() => setSheetBounds(undefined)}
+          apply={sheet => {
+            setSettings(prev => ({ ...prev, sheet }));
+            setSheetBounds(undefined);
+            if (sheet) void rf.fitBounds(frame(sheet), { padding: 0.08 });
+          }} />}
         <FileMenu
+          onSheet={() => void openSheet()}
           onProjects={onProjects}
           onReview={() => setReview("drawing")}
           onLibrary={() => setLibraryOpen(true)}
@@ -1980,6 +1997,7 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
                 fitView={!initial.viewport}
                 onMoveEnd={() => setViewRevision(value => value + 1)}
               >
+                {activeSheet && <SheetFrame sheet={activeSheet} />}
                 <Background
                   variant={
                     resolved === "autocad"

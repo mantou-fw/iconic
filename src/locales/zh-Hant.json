@@ -437,5 +437,21 @@
   "Cable spacing": "線纜間距",
   "Cable spacing is constrained.": "線纜間距受限。",
   "Reset a manual bend or move the endpoints apart.": "請重設手動彎位或拉開兩端距離。",
-  "Line jumps": "交叉跳線橋"
+  "Line jumps": "交叉跳線橋",
+  "Drawing sheet": "工程圖紙",
+  "Free canvas": "自由畫布",
+  "Custom paper": "自訂紙張",
+  "Landscape": "橫向",
+  "Portrait": "直向",
+  "Orientation": "紙張方向",
+  "Side A (mm)": "邊長 A (mm)",
+  "Side B (mm)": "邊長 B (mm)",
+  "Margins (mm)": "頁邊距 (mm)",
+  "Reserved sidebar (mm)": "預留側欄 (mm)",
+  "Drawing border": "圖框",
+  "Fit drawing to sheet": "調整至適合圖紙",
+  "Lock sheet layout": "鎖定圖紙版面",
+  "Print preview": "列印預覽",
+  "Check paper dimensions and margins.": "請檢查紙張尺寸及頁邊距。",
+  "Drawing exceeds the printable area. Fit the drawing before export.": "圖面超出可列印範圍。請在匯出前調整至適合圖紙。"
 }

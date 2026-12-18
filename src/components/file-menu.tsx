@@ -76,6 +76,7 @@ function Item({
 
 export function FileMenu({
   onProjects,
+  onSheet,
   onReview,
   onLibrary,
   onOpen,
@@ -91,6 +92,7 @@ export function FileMenu({
   aiStatus,
 }: {
   onProjects: () => void;
+  onSheet: () => void;
   onReview: () => void;
   onLibrary: () => void;
   onOpen: () => void;
@@ -181,6 +183,7 @@ export function FileMenu({
               onClick={run(onSaveJson)}
             />
             <div className="my-1 h-px bg-[var(--hairline)]" />
+            <Item icon={Sheet} label={t("Drawing sheet")} onClick={run(onSheet)} />
             <Item icon={ClipboardCheck} label={t("Drawing checks")} onClick={run(onReview)} />
             <Item icon={LibraryBig} label={t("Reusable library")} onClick={run(onLibrary)} />
             <Item

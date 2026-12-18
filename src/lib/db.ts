@@ -70,6 +70,7 @@ export interface ToolSettings {
   gridSize: number;
   laneGap?: number;
   lineJumps?: boolean;
+  sheet?: import("./sheet").Sheet;
 }
 
 export const DEFAULT_TOOL_SETTINGS: ToolSettings = {
