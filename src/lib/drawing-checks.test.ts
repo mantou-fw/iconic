@@ -1,6 +1,6 @@
 import type { Edge, Node } from "@xyflow/react";
 import { expect, test } from "vitest";
-import { checkDrawing } from "./drawing-checks";
+import { checkDrawing, createInspector } from "./drawing-checks";
 
 const device = (id: string, tag: string, dir: "in" | "out", signal: string): Node => ({
   id, type: "database", position: { x: 0, y: 0 },
@@ -39,4 +39,31 @@ test("retains adapter explanations as information while leaving unrelated errors
     expect.objectContaining({ id: "source", severity: "error" }),
     expect.objectContaining({ id: "first", severity: "info", explanation: "Audio network adapter" }),
   ]);
+});
+
+test("stable rules and remedies follow edits and undo independently of the viewport", () => {
+  const a = device("source", "D", "out", "audio");
+  const b = device("target", "D", "in", "audio");
+  const link = cable("link", "C");
+  const inspect = () => checkDrawing([a, b], [link], []);
+  expect(inspect().map(f => f.ruleId)).toEqual(["device.tag.duplicate", "device.tag.duplicate"]);
+  b.data.tag = "B";
+  expect(inspect()).toEqual([]);
+  link.targetHandle = "gone";
+  expect(inspect()[0]).toMatchObject({ ruleId: "cable.endpoint", id: "link", remedy: expect.any(String) });
+  link.targetHandle = "port";
+  expect(inspect()).toEqual([]);
+  b.data.tag = "D";
+  expect(inspect()[0]?.ruleId).toBe("device.tag.duplicate");
+});
+
+test("a viewport-only render reuses the rule result", () => {
+  let runs = 0;
+  const inspect = createInspector(() => { runs++; return []; });
+  const inputs: Parameters<typeof checkDrawing> = [[], [], []];
+  inspect(...inputs);
+  inspect(...inputs);
+  expect(runs).toBe(1);
+  inspect(inputs[0], [...inputs[1]], inputs[2]);
+  expect(runs).toBe(2);
 });

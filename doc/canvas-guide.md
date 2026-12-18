@@ -241,3 +241,7 @@ Hover a port and open its gear. Select Bidirectional for one jack that can
 accept either end of a cable. The protocols, speed and power rating travel
 with a library definition. IP and VLAN assignments belong to this instance.
 Connected ports cannot change to an incompatible direction.
+
+### Live drawing checks
+
+Open Drawing checks to keep the inspector beside the canvas. Filter by severity and select an object to locate it. Corrections and undo update the list. Export uses the same rules and still requires a separate confirmation when findings remain.

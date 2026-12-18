@@ -416,5 +416,15 @@
   "Removed": "Removed",
   "Changed": "Changed",
   "Layout only": "Layout only",
-  "No changes": "No changes"
+  "No changes": "No changes",
+  "Assign a unique device tag.": "Assign a unique device tag.",
+  "Rename one of the devices sharing this tag.": "Rename one of the devices sharing this tag.",
+  "Confirm the manufacturer and model from the datasheet.": "Confirm the manufacturer and model from the datasheet.",
+  "Verify these assumptions against the source.": "Verify these assumptions against the source.",
+  "Open Review device references and choose a device.": "Open Review device references and choose a device.",
+  "Reconnect the cable to an existing compatible port.": "Reconnect the cable to an existing compatible port.",
+  "Edit the cable label to assign an ID.": "Edit the cable label to assign an ID.",
+  "Give each cable a different ID.": "Give each cable a different ID.",
+  "Check the ports or document the converter below.": "Check the ports or document the converter below.",
+  "All severities": "All severities"
 }

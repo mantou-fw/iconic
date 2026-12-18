@@ -416,5 +416,15 @@
   "Removed": "移除",
   "Changed": "已修改",
   "Layout only": "僅版面變更",
-  "No changes": "沒有變更"
+  "No changes": "沒有變更",
+  "Assign a unique device tag.": "請設定唯一的設備標籤。",
+  "Rename one of the devices sharing this tag.": "請重新命名其中一個重複的設備標籤。",
+  "Confirm the manufacturer and model from the datasheet.": "請依規格表確認製造商和型號。",
+  "Verify these assumptions against the source.": "請對照來源核實這些假設。",
+  "Open Review device references and choose a device.": "開啟設備參照檢查並選擇設備。",
+  "Reconnect the cable to an existing compatible port.": "請重新接駁至相容的連接埠。",
+  "Edit the cable label to assign an ID.": "請編輯線纜標籤以設定編號。",
+  "Give each cable a different ID.": "請為每條線纜設定不同的編號。",
+  "Check the ports or document the converter below.": "請檢查連接埠或在下方記錄轉換器。",
+  "All severities": "所有嚴重程度"
 }

@@ -9,6 +9,8 @@ export type DrawingFinding = {
   label: string;
   severity: "error" | "warning" | "info";
   message: string;
+  ruleId: string;
+  remedy: string;
   details?: string[];
   canExplain?: boolean;
   explanation?: string;
@@ -36,13 +38,13 @@ export function checkDrawing(nodes: Node[], edges: Edge[], roomItems: RoomItem[]
   for (const { id, tag, name } of devices) {
     const object = { kind: "node" as const, id, label: tag || name || id };
     const data = byId.get(id)!.data as unknown as AVDeviceData;
-    if (!tagKey(tag)) findings.push({ ...object, severity: "error", message: "Device tag is missing." });
-    else if ((tagCounts.get(tagKey(tag)) ?? 0) > 1) findings.push({ ...object, severity: "error", message: "Device tag is duplicated." });
+    if (!tagKey(tag)) findings.push({ ...object, severity: "error", ruleId: "device.tag.missing", message: "Device tag is missing.", remedy: "Assign a unique device tag." });
+    else if ((tagCounts.get(tagKey(tag)) ?? 0) > 1) findings.push({ ...object, severity: "error", ruleId: "device.tag.duplicate", message: "Device tag is duplicated.", remedy: "Rename one of the devices sharing this tag." });
     if (!data.manufacturer?.trim() || !data.model?.trim()) {
-      findings.push({ ...object, severity: "warning", message: "Manufacturer or model is unknown." });
+      findings.push({ ...object, severity: "warning", ruleId: "device.model", message: "Manufacturer or model is unknown.", remedy: "Confirm the manufacturer and model from the datasheet." });
     }
     if (data.provenance?.assumptions.length) {
-      findings.push({ ...object, severity: "info", message: "Review assumptions from the import.", details: data.provenance.assumptions });
+      findings.push({ ...object, severity: "info", ruleId: "device.assumptions", message: "Review assumptions from the import.", remedy: "Verify these assumptions against the source.", details: data.provenance.assumptions });
     }
   }
 
@@ -52,12 +54,12 @@ export function checkDrawing(nodes: Node[], edges: Edge[], roomItems: RoomItem[]
     const unresolved = items.filter((item) => deviceLinkNeedsReview(item, deviceTags));
     if (unresolved.length) findings.push({
       kind: "node", id: node.id, label: String(node.data.name || node.id),
-      severity: "warning", message: "Review unresolved equipment links.", details: unresolved.map((item) => item.label),
+      severity: "warning", ruleId: "link.unresolved", message: "Review unresolved equipment links.", remedy: "Open Review device references and choose a device.", details: unresolved.map((item) => item.label),
     });
   }
   for (const item of roomItems) {
     if (deviceLinkNeedsReview(item, deviceTags)) findings.push({
-      kind: "room-item", id: item.id, label: item.label, severity: "warning", message: "Review unresolved equipment links.",
+      kind: "room-item", id: item.id, label: item.label, severity: "warning", ruleId: "link.unresolved", message: "Review unresolved equipment links.", remedy: "Open Review device references and choose a device.",
     });
   }
 
@@ -73,19 +75,33 @@ export function checkDrawing(nodes: Node[], edges: Edge[], roomItems: RoomItem[]
     const label = typeof edge.data?.label === "string" ? edge.data.label : "";
     const object = { kind: "edge" as const, id: edge.id, label: label || edge.id };
     if (!source || !target || (source.type === "database" && !out) || (target.type === "database" && !input)) {
-      findings.push({ ...object, severity: "error", message: "Connection has an unresolved endpoint." });
+      findings.push({ ...object, severity: "error", ruleId: "cable.endpoint", message: "Connection has an unresolved endpoint.", remedy: "Reconnect the cable to an existing compatible port." });
     }
     // Generic diagram arrows do not represent scheduled AV cables.
     if (!isCable(edge)) continue;
-    if (!tagKey(label)) findings.push({ ...object, severity: "warning", message: "Cable identifier is missing." });
-    else if ((cableCounts.get(tagKey(label)) ?? 0) > 1) findings.push({ ...object, severity: "error", message: "Cable identifier is duplicated." });
+    if (!tagKey(label)) findings.push({ ...object, severity: "warning", ruleId: "cable.id.missing", message: "Cable identifier is missing.", remedy: "Edit the cable label to assign an ID." });
+    else if ((cableCounts.get(tagKey(label)) ?? 0) > 1) findings.push({ ...object, severity: "error", ruleId: "cable.id.duplicate", message: "Cable identifier is duplicated.", remedy: "Give each cable a different ID." });
     if (out && input && out.signal !== input.signal) {
       const explanation = typeof edge.data?.reviewExplanation === "string" ? edge.data.reviewExplanation.trim() : "";
       findings.push({
-        ...object, severity: explanation ? "info" : "warning", message: "Endpoint signal classes differ.",
+        ...object, severity: explanation ? "info" : "warning", ruleId: "cable.signal", message: "Endpoint signal classes differ.", remedy: "Check the ports or document the converter below.",
         details: [out.signal, input.signal], canExplain: true, explanation,
       });
     }
   }
   return findings;
+}
+
+// The cache is owned by one canvas. A pan may rerender the canvas without
+// changing any inputs used by the rules.
+export function createInspector(run = checkDrawing) {
+  let last: Parameters<typeof checkDrawing> | undefined;
+  let findings: DrawingFinding[] = [];
+  return (...args: Parameters<typeof checkDrawing>) => {
+    if (!last || args.some((input, index) => input !== last![index])) {
+      findings = run(...args);
+      last = args;
+    }
+    return findings;
+  };
 }
