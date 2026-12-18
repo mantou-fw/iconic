@@ -55,7 +55,7 @@ import { FileMenu } from "@/components/file-menu";
 import { DrawingReview } from "@/components/drawing-review";
 import { ReusableLibraryDialog } from "@/components/reusable-library-dialog";
 import { deviceDefinition, instantiateDevice, templateItems, type LibraryContent } from "@/lib/reusable-library";
-import { checkDrawing, type DrawingFinding } from "@/lib/drawing-checks";
+import { createInspector, type DrawingFinding } from "@/lib/drawing-checks";
 import { useAIBridge, type AICommand, type AIReply } from "@/lib/ai-bridge";
 import { readProjectContext, readProjectObject } from "@/lib/project-read";
 import { parseProject, type ProjectFile } from "@/lib/project";
@@ -1007,18 +1007,22 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
     else onExportImage(exportState.format);
   };
 
-  const findings = useMemo(() => review ? checkDrawing(nodes, edges, roomItems) : [], [review, nodes, edges, roomItems]);
+  // Viewport changes are deliberately outside the inspection inputs.
+  const [inspect] = useState(createInspector);
+  const inspecting = review !== null;
+  const findings = useMemo(() => inspecting ? inspect(nodes, edges, roomItems) : [],
+    [inspect, inspecting, nodes, edges, roomItems]);
   const exportFormat = (format: Exclude<typeof review, "drawing" | null>) => {
     if (format === "xlsx") onExportXlsx();
     else if (format === "html") onExportHtml();
     else onExportImage(format);
   };
   const requestExport = (format: Exclude<typeof review, "drawing" | null>) => {
-    if (checkDrawing(rf.getNodes(), rf.getEdges(), roomItems).length) setReview(format);
+    if (inspect(nodes, edges, roomItems).length) setReview(format);
     else exportFormat(format);
   };
   const jumpToFinding = (finding: DrawingFinding) => {
-    setReview(null);
+    setReview("drawing");
     if (finding.kind === "room-item") {
       reloadTask.dismiss();
       exportTask.dismiss();
@@ -1841,7 +1845,7 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
           captureDevice={captureLibraryDevice}
           captureRoom={() => ({ kind: "room", room: structuredClone(room), items: structuredClone(roomItems) })}
           onUse={useLibraryEntry} />}
-        {review && <DrawingReview findings={findings} format={review === "drawing" ? undefined : review}
+        {review && !showRoom && <DrawingReview key={review} findings={findings} format={review === "drawing" ? undefined : review}
           onClose={() => setReview(null)}
           onProceed={() => { setReview(null); if (review !== "drawing") exportFormat(review); }}
           onJump={jumpToFinding}

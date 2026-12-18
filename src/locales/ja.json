@@ -416,5 +416,15 @@
   "Removed": "削除",
   "Changed": "変更",
   "Layout only": "配置のみ",
-  "No changes": "変更なし"
+  "No changes": "変更なし",
+  "Assign a unique device tag.": "固有の機器タグを設定してください。",
+  "Rename one of the devices sharing this tag.": "重複している機器タグを変更してください。",
+  "Confirm the manufacturer and model from the datasheet.": "仕様書でメーカーと型番を確認してください。",
+  "Verify these assumptions against the source.": "元の資料で仮定を確認してください。",
+  "Open Review device references and choose a device.": "機器の参照を確認して機器を選択してください。",
+  "Reconnect the cable to an existing compatible port.": "対応する既存のポートに接続してください。",
+  "Edit the cable label to assign an ID.": "ケーブルラベルに ID を設定してください。",
+  "Give each cable a different ID.": "ケーブルごとに異なる ID を設定してください。",
+  "Check the ports or document the converter below.": "ポートを確認するか下に変換器を記録してください。",
+  "All severities": "すべての重大度"
 }
