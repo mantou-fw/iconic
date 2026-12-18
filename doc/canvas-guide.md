@@ -259,3 +259,13 @@ constrained runs. Double-click the relevant bend handle to release a lock.
 Toggle Line jumps in the legend editor. A horizontal arch and a gap in the vertical stroke mark unconnected crossings. This display option leaves the actual cables unchanged.
 
 Cable IDs align on free straight runs. Vertical labels rotate for reading and very short runs use a dashed leader. Click the label to edit it horizontally.
+
+### Drawing sheet
+
+Open **Drawing sheet** from the file menu. Choose A0–A4 or custom paper,
+orientation, equal margins and optional space for a right-hand sidebar.
+**Fit drawing to sheet** adjusts the paper around the drawing without changing
+node positions. Check the print preview before applying. Lock the layout to
+keep the paper fixed while editing. To refit or return to Free canvas, unlock
+the layout first. PDF uses the selected physical dimensions. Image and PDF
+exports stop if artwork extends beyond the printable area.

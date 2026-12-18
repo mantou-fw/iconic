@@ -1,3 +1,4 @@
+import { frame, pagePoints, paperSize, overflows, type Sheet } from "./sheet";
 import { t } from "./i18n";
 import { getNodesBounds, getViewportForBounds, type Node } from "@xyflow/react";
 import { toBlob, toPng, toSvg } from "html-to-image";
@@ -21,12 +22,15 @@ export function rasterPixelRatio(width: number, height: number, scale: number) {
 
 /** Edge paths and labels can extend outside the boxes occupied by nodes. */
 function drawingBounds(element: HTMLElement, nodes: Node[], zoom: number) {
-  const bounds = getNodesBounds(nodes);
+  const bounds = getNodesBounds(nodes.filter(n => !n.parentId));
+  // Measured DOM geometry includes nested devices, bends and rotated labels.
+  // Use the node estimate only when the viewport has not mounted its nodes.
+  const measured = element.querySelector(".react-flow__node");
   const origin = element.getBoundingClientRect();
-  let left = bounds.x;
-  let top = bounds.y;
-  let right = bounds.x + bounds.width;
-  let bottom = bounds.y + bounds.height;
+  let left = measured ? Infinity : bounds.x;
+  let top = measured ? Infinity : bounds.y;
+  let right = measured ? -Infinity : bounds.x + bounds.width;
+  let bottom = measured ? -Infinity : bounds.y + bounds.height;
 
   for (const part of element.querySelectorAll(
     ".react-flow__node, .react-flow__edge-path, .react-flow__edgelabel-renderer > *",
@@ -62,7 +66,13 @@ function sheetColor(transparent: boolean) {
   );
 }
 
+export function measureDrawing(nodes: Node[], zoom: number) {
+  return nodes.length ? drawingBounds(viewportElement(), nodes, zoom) : { x:0, y:0, width:1000, height:700 };
+}
+
 type Options = {
+  sheet?: Sheet;
+  preview?: boolean;
   nodes: Node[];
   format: ImageFormat;
   zoom: number;
@@ -78,6 +88,7 @@ export async function exportDrawing({
   nodes,
   format,
   zoom,
+  sheet, preview,
   scale = 2,
   transparent = false,
   filename,
@@ -94,14 +105,17 @@ export async function exportDrawing({
     throw new Error(t("Nothing to export — the canvas is empty."));
   }
 
-  // Render at 1:1 in flow units, then let `scale` drive the pixel density.
-  const width = Math.ceil(bounds.width + MARGIN * 2);
-  const height = Math.ceil(bounds.height + MARGIN * 2);
-  const pixelRatio = rasterPixelRatio(width, height, scale);
-
-  // zoom 1 keeps text crisp; the transform just centres the content.
-  const viewport = getViewportForBounds(bounds, width, height, 1, 1, MARGIN);
-
+  if (sheet && overflows(sheet, bounds)) {
+    throw new Error(t("Drawing exceeds the printable area. Fit the drawing before export."));
+  }
+  const page = sheet && frame(sheet);
+  const mm = sheet && paperSize(sheet);
+  const width = mm ? mm.width * 96/25.4 : Math.ceil(bounds.width + MARGIN * 2);
+  const height = mm ? mm.height * 96/25.4 : Math.ceil(bounds.height + MARGIN * 2);
+  const pixelRatio = rasterPixelRatio(width, height, preview ? Math.min(1, 1400/Math.max(width,height)) : scale);
+  const factor = page ? width / page.width : 1;
+  const viewport = page ? { x:-page.x*factor, y:-page.y*factor, zoom:factor }
+    : getViewportForBounds(bounds, width, height, 1, 1, MARGIN);
   const style = {
     width: `${width}px`,
     height: `${height}px`,
@@ -142,6 +156,7 @@ export async function exportDrawing({
   }
 
   const raster = { ...shared, backgroundColor };
+  if (preview) return toPng(element, raster);
   if (format === "png") {
     const blob = await toBlob(element, raster);
     if (signal?.aborted) return;
@@ -157,11 +172,11 @@ export async function exportDrawing({
   ]);
   if (signal?.aborted) return;
 
-  // Fit the whole drawing on one PDF page, including drawings larger than
-  // the maximum PDF page size. Preserve its aspect ratio at the page limit.
+  // Fixed sheets use physical dimensions. Free canvas scales to the PDF page limit.
   const pointsPerUnit = Math.min(0.75, MAX_PDF_POINTS / Math.max(width, height));
-  const pageWidth = width * pointsPerUnit;
-  const pageHeight = height * pointsPerUnit;
+  const physical = sheet && pagePoints(sheet);
+  const pageWidth = physical?.width ?? width * pointsPerUnit;
+  const pageHeight = physical?.height ?? height * pointsPerUnit;
   const orientation = width >= height ? "landscape" : "portrait";
   const pdf = new pdfModule.jsPDF({
     orientation,

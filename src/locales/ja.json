@@ -437,5 +437,21 @@
   "Cable spacing": "ケーブル間隔",
   "Cable spacing is constrained.": "ケーブルの間隔を確保できません。",
   "Reset a manual bend or move the endpoints apart.": "手動の折れ点をリセットするか端点間を広げてください。",
-  "Line jumps": "交差ジャンプ"
+  "Line jumps": "交差ジャンプ",
+  "Drawing sheet": "図面用紙",
+  "Free canvas": "自由キャンバス",
+  "Custom paper": "カスタム用紙",
+  "Landscape": "横向き",
+  "Portrait": "縦向き",
+  "Orientation": "用紙の向き",
+  "Side A (mm)": "辺 A (mm)",
+  "Side B (mm)": "辺 B (mm)",
+  "Margins (mm)": "余白 (mm)",
+  "Reserved sidebar (mm)": "サイドバー幅 (mm)",
+  "Drawing border": "図枠",
+  "Fit drawing to sheet": "図面を用紙に合わせる",
+  "Lock sheet layout": "用紙の配置をロック",
+  "Print preview": "印刷プレビュー",
+  "Check paper dimensions and margins.": "用紙サイズと余白を確認してください。",
+  "Drawing exceeds the printable area. Fit the drawing before export.": "印刷範囲を超えています。出力前に用紙に合わせてください。"
 }

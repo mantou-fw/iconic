@@ -437,5 +437,21 @@
   "Cable spacing": "Cable spacing",
   "Cable spacing is constrained.": "Cable spacing is constrained.",
   "Reset a manual bend or move the endpoints apart.": "Reset a manual bend or move the endpoints apart.",
-  "Line jumps": "Line jumps"
+  "Line jumps": "Line jumps",
+  "Drawing sheet": "Drawing sheet",
+  "Free canvas": "Free canvas",
+  "Custom paper": "Custom paper",
+  "Landscape": "Landscape",
+  "Portrait": "Portrait",
+  "Orientation": "Orientation",
+  "Side A (mm)": "Side A (mm)",
+  "Side B (mm)": "Side B (mm)",
+  "Margins (mm)": "Margins (mm)",
+  "Reserved sidebar (mm)": "Reserved sidebar (mm)",
+  "Drawing border": "Drawing border",
+  "Fit drawing to sheet": "Fit drawing to sheet",
+  "Lock sheet layout": "Lock sheet layout",
+  "Print preview": "Print preview",
+  "Check paper dimensions and margins.": "Check paper dimensions and margins.",
+  "Drawing exceeds the printable area. Fit the drawing before export.": "Drawing exceeds the printable area. Fit the drawing before export."
 }
