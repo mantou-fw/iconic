@@ -29,7 +29,7 @@ export function ProjectWorkspace() {
   const [search, setSearch] = useState('');
   const [showArchived, setShowArchived] = useState(false);
   const [rename, setRename] = useState<string>();
-  const [preview, setPreview] = useState<{ id: string; project: ProjectFile; current: ProjectFile }>();
+  const [preview, setPreview] = useState<{ id: string; project: ProjectFile; current: ProjectFile; compareId?: string }>();
   const [selectedVersions, setSelectedVersions] = useState<string[]>([]);
   const [confirmRemoval, setConfirmRemoval] = useState(false);
   const [storage, setStorage] = useState<StorageEstimate>();
@@ -338,6 +338,20 @@ export function ProjectWorkspace() {
                 })}>{t('Preview version')}</button>
               </div>
               {preview?.id === version.id && <>
+                <label className="mt-3 grid gap-1 text-xs">{t('Compare with')}
+                  <select className="min-w-0 rounded border bg-background p-1" value={preview.compareId ?? ''} disabled={busy}
+                    onChange={event => {
+                      const compareId = event.target.value;
+                      void run(async () => {
+                        const target = compareId ? await current.session.readVersion(compareId) : capture();
+                        setPreview({ ...preview, compareId, current: target });
+                      });
+                    }}>
+                    <option value="">{t('Current project')}</option>
+                    {versions.filter(v => v.id !== version.id).map(v =>
+                      <option key={v.id} value={v.id}>v{v.number} · {v.label || t('version.' + v.reason)}</option>)}
+                  </select>
+                </label>
                 <ProjectVersionPreview project={preview.project} current={preview.current} />
                 <button className={action} disabled={busy} aria-label={`${t('Restore')} v${version.number}`} onClick={() => void run(async () => {
                   if (!handle.current) throw new Error('Canvas is not ready to save.');

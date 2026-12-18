@@ -410,5 +410,11 @@
   "Power (W)": "功率 (W)",
   "Project IP address": "專案 IP 位址",
   "Unknown": "未知",
-  "Apply": "套用"
+  "Apply": "套用",
+  "Compare with": "比較對象",
+  "Added": "新增",
+  "Removed": "移除",
+  "Changed": "已修改",
+  "Layout only": "僅版面變更",
+  "No changes": "沒有變更"
 }

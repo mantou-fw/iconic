@@ -410,5 +410,11 @@
   "Power (W)": "Power (W)",
   "Project IP address": "Project IP address",
   "Unknown": "Unknown",
-  "Apply": "Apply"
+  "Apply": "Apply",
+  "Compare with": "Compare with",
+  "Added": "Added",
+  "Removed": "Removed",
+  "Changed": "Changed",
+  "Layout only": "Layout only",
+  "No changes": "No changes"
 }

@@ -20,6 +20,7 @@ export type AICommand =
   | ({ type: "import_product" } & ProductImport)
   | ({ type: "import_room_layout" } & RoomImport)
   | { type: "get_state" }
+  | { type: "compare_versions"; from?: string; to?: string }
   | { type: "get_project_context" }
   | { type: "get_project_object"; kind: ProjectObjectKind; id: string }
   | { type: "clear" }
@@ -111,7 +112,7 @@ export type AIReply =
   | { type: "state"; devices: unknown[]; cables: unknown[]; drawing?: unknown; room?: unknown };
 
 /** Connects the editor to the local MCP command broker in TanStack Start. */
-export function useAIBridge(handle: (cmd: AICommand) => AIReply | void) {
+export function useAIBridge(handle: (cmd: AICommand) => AIReply | Promise<AIReply> | void) {
   const [status, setStatus] = useState<AIStatus>("connecting");
   const handler = useRef(handle);
   handler.current = handle;
@@ -140,7 +141,7 @@ export function useAIBridge(handle: (cmd: AICommand) => AIReply | void) {
             let reply: AIReply;
             try {
               validateActions([request.command]);
-              const result = flushSync(() => handler.current(request.command));
+              const result = await flushSync(() => handler.current(request.command));
               reply = result ?? { type: 'error', command: request.command.type, ok: false, message: 'Unsupported command' };
             } catch (error) {
               reply = { type: 'error', command: request.command.type, ok: false, message: error instanceof Error ? error.message : String(error) };

@@ -410,5 +410,11 @@
   "Power (W)": "電力 (W)",
   "Project IP address": "プロジェクトの IP アドレス",
   "Unknown": "不明",
-  "Apply": "適用"
+  "Apply": "適用",
+  "Compare with": "比較対象",
+  "Added": "追加",
+  "Removed": "削除",
+  "Changed": "変更",
+  "Layout only": "配置のみ",
+  "No changes": "変更なし"
 }

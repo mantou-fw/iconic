@@ -1,4 +1,5 @@
 import { orientConnection } from "@/lib/port-connection";
+import { compareStored } from "@/lib/version-diff";
 import { useT } from "@/lib/i18n";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
@@ -1087,7 +1088,7 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
   /* ------------------------------------------------------- AI bridge */
 
   const runCommand = useCallback(
-    (rawCommand: AICommand): AIReply | void => {
+    (rawCommand: AICommand): AIReply | Promise<AIReply> | void => {
       const cmd: AICommand = rawCommand.type === 'import_product'
         ? { type: 'import_product', ...productSchema.parse(rawCommand) }
         : rawCommand;
@@ -1104,7 +1105,7 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
         message,
       });
 
-      if (!loaded || ((blocked || reviewLinks) && !['get_state', 'get_room', 'get_project_context', 'get_project_object'].includes(cmd.type))) {
+      if (!loaded || ((blocked || reviewLinks) && !['compare_versions', 'get_state', 'get_room', 'get_project_context', 'get_project_object'].includes(cmd.type))) {
         return fail(cmd.type, 'Project is loading or its version manager is open. Retry after it closes.');
       }
       const current = rf.getNodes();
@@ -1193,6 +1194,8 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
         case "get_state":
           return snapshot();
 
+        case "compare_versions":
+          return compareStored(session, capture(), cmd.from, cmd.to).then(result => ok(cmd.type, result));
         case "get_project_context":
           return ok(cmd.type, readProjectContext({ nodes: current, edges: rf.getEdges(), room, roomItems }));
 
@@ -1474,7 +1477,7 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
           return fail((cmd as { type: string }).type ?? "?", "Unknown command");
       }
     },
-    [rf, setNodes, setEdges, settings, room, roomItems, shownRoomItems, signals, loaded, blocked, reviewLinks, t],
+    [session, capture, rf, setNodes, setEdges, settings, room, roomItems, shownRoomItems, signals, loaded, blocked, reviewLinks, t],
   );
 
   const aiStatus = useAIBridge(runCommand);
