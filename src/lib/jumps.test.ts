@@ -38,3 +38,27 @@ test("shared endpoints, bends, collinear runs and T contacts do not jump", () =>
   ]);
   expect(lineJumps(paths).size).toBe(0);
 });
+
+import { assignLanes, type Run } from "./lanes";
+import { placeLabels } from "./cable-labels";
+
+test.each([true, false])("routed switch fan-out has one elbow per run and 15 crossings (reverse %s)", reverse => {
+  const cables: Run[] = [];
+  const devices = [{ id:"SW", x:50, y:20, w:268, h:164 }];
+  for (let i=0; i<6; i++) {
+    const start = {id:"SW", side:"bottom" as const, x:80+i*41.5, y:184};
+    const end = {id:"RX"+i, side:"left" as const, x:700, y:360+i*185};
+    devices.push({id:end.id, x:end.x, y:end.y-75, w:268, h:120});
+    cables.push({ id:String(i), start:reverse ? end : start, end:reverse ? start : end });
+  }
+  const { routes, warnings } = assignLanes(cables,devices);
+  expect(warnings).toEqual([]);
+  for (const route of routes.values()) expect(route.points).toHaveLength(3);
+  const cuts = lineJumps(routes);
+  expect([...cuts.values()].flatMap(m => [...m.values()].flat()).filter(c => c.arc)).toHaveLength(15);
+  for (const [id, r] of routes) r.cuts = cuts.get(id);
+  const labels = placeLabels(routes, new Map(cables.map(r => [r.id, "N00" + r.id])), devices);
+  expect(labels.size).toBe(6);
+  expect([...labels.values()].every(l => !l.leader && !l.vertical)).toBe(true);
+  expect(new Set([...labels.values()].map(l => l.x)).size).toBe(1);
+});

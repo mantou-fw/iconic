@@ -69,7 +69,17 @@ export function orthogonalRoute(
   const sStub = shift(source, sourceSide, STUB);
   const tStub = shift(target, targetSide, STUB);
 
-  const autoX = (sStub.x + tStub.x) / 2 + lane * LANE_GAP;
+  // A perpendicular pair can use one elbow when both ports face the
+  // intersection. A midpoint detour adds two redundant turns per cable.
+  const verticalStart = sourceSide === "top" || sourceSide === "bottom";
+  const verticalEnd = targetSide === "top" || targetSide === "bottom";
+  const elbow = verticalStart ? { x: sStub.x, y: tStub.y } : { x: tStub.x, y: sStub.y };
+  const faces = (p: Point, side: Side) =>
+    (elbow.x - p.x) * (side === "left" ? -1 : side === "right" ? 1 : 0)
+    + (elbow.y - p.y) * (side === "top" ? -1 : side === "bottom" ? 1 : 0) >= STUB;
+  const direct = !lane && midX === undefined && midY === undefined && verticalStart !== verticalEnd
+    && faces(source, sourceSide) && faces(target, targetSide);
+  const autoX = direct ? elbow.x : (sStub.x + tStub.x) / 2 + lane * LANE_GAP;
   const mx = midX ?? autoX;
   const my = midY ?? tStub.y;
 
@@ -90,7 +100,9 @@ export function orthogonalRoute(
     /** Grab point for the vertical leg — drags along X. */
     handleX: { x: mx, y: (sStub.y + my) / 2 },
     /** Grab point for the horizontal leg — drags along Y. */
-    handleY: { x: (mx + tStub.x) / 2, y: my },
+    handleY: direct && verticalEnd
+      ? { x: (sStub.x + mx) / 2, y: sStub.y }
+      : { x: (mx + tStub.x) / 2, y: my },
     defaults: { mx: autoX, my: tStub.y },
   };
 }

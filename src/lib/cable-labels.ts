@@ -35,7 +35,9 @@ export function placeLabels(routes: ReadonlyMap<string, Route>, labels: Map<stri
     const label = labels.get(id)?.trim();
     if (!label) continue;
     const width = labelWidth(label);
-    const legs = segments(route.points).sort((a,b) => (b.hi-b.lo)-(a.hi-a.lo));
+    // Prefer a readable horizontal span when a bundle also has long vertical drops.
+    const legs = segments(route.points).sort((a,b) =>
+      Number(b.horizontal) - Number(a.horizontal) || (b.hi-b.lo)-(a.hi-a.lo));
     let best: Placement | undefined;
     for (const leg of legs) {
       const min = leg.lo + width/2 + 18, max = leg.hi - width/2 - 18;
