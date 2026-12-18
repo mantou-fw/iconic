@@ -22,7 +22,7 @@ Verify with `npm run mcp:check` while the app is open. It lists tools and reads 
 
 ## Tools
 
-The 22 tools are registered in `mcp/server.mjs` and `mcp/import-tools.mjs`; import schemas shared by the server and renderer live in `shared/ai-imports.mjs`. Tools cover listing devices, creating zones/devices/text/memos, product imports, connecting ports, deleting devices, layout, racks, room state/items, photo-derived room imports, clearing and batched system/room construction.
+The 23 tools are registered in `mcp/server.mjs` and `mcp/import-tools.mjs`; import schemas shared by the server and renderer live in `shared/ai-imports.mjs`. Tools cover listing devices, creating zones/devices/text/memos, product imports, connecting ports, deleting devices, layout, racks, room state/items, photo-derived room imports, clearing and batched system/room construction.
 
 Read the current drawing before editing. Preserve existing work unless the user requests removal. Create zones before devices and devices before cables. Use exact device tags and port labels; reuse tags across schematic, rack equipment and room items. Room measurements use metres.
 
@@ -94,3 +94,7 @@ outcomes remain visible. Changing or reopening the active drawing or restarting
 the server changes the scope. An old scope or expired ID cannot submit edits.
 If the outcome is still unclear at that point, inspect the drawing before
 creating a new execution.
+
+### Version comparison
+
+Call `compare_versions` without parameters for retained IDs. Pass `from` to compare with the working drawing or both `from` and `to` for two retained versions. This read-only tool reports changed fields by stable ID. Image content is omitted. In Projects and versions, preview the baseline and select **Compare with** to inspect the same changes.

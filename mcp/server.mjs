@@ -94,6 +94,16 @@ server.registerTool(
 );
 
 server.registerTool(
+  "compare_versions",
+  {
+    description: "List retained version IDs with no arguments. Compare from against the working drawing, or pass from and to IDs. Read only.",
+    inputSchema: { from: z.string().trim().min(1).optional(), to: z.string().trim().min(1).optional() },
+    annotations: { readOnlyHint: true },
+  },
+  async (args) => text((await call({ type: "compare_versions", ...args })).detail),
+);
+
+server.registerTool(
   "get_project_context",
   {
     description: "Read the active project's schematic, freehand drawings, cable endpoints and room. Image payloads are omitted. This tool does not modify the project.",

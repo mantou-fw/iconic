@@ -100,6 +100,8 @@ test('project reads preserve exact IDs across stdio and return the canvas result
     expect(JSON.parse(summary.content[0].text)).toMatchObject({ version: 1, nodes: [] });
     const missing = await client.callTool({ name: 'get_project_object', arguments: { kind: 'node', id: ' exact ID ' } });
     expect(JSON.parse(missing.content[0].text)).toMatchObject({ id: ' exact ID ', found: false, object: null });
+    await client.callTool({ name: 'compare_versions', arguments: { from: 'a', to: 'b' } });
+    expect(commands.pop()).toEqual({ type: 'compare_versions', from: 'a', to: 'b' });
     expect(commands).toEqual([{ type: 'get_project_context' }, { type: 'get_project_object', kind: 'node', id: ' exact ID ' }]);
   } finally { await new Promise(resolve => server.close(resolve)); }
 });
