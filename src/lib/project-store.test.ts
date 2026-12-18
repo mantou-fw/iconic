@@ -230,3 +230,50 @@ describe('real Couchbase Lite project storage', () => {
     expect(snapshot.room).toEqual(base.room);
   });
 });
+
+import { deviceDefinition, instantiateDevice } from './reusable-library';
+import { orientConnection } from './port-connection';
+import { createDocumentHistory } from './history';
+import { parseProject } from './project';
+import { checkDrawing } from './drawing-checks';
+
+test('one physical jack supports either cable end and isolates instance settings through history', async () => {
+  const legacy = parseProject(JSON.stringify({ ...blankProject(), nodes: [
+    { id: 'source', type: 'database', position: { x: 0, y: 0 }, data: { ports: [{ id: 'p', label: 'LAN', dir: 'out' }] } },
+  ] }));
+  expect(legacy.nodes[0]?.data.ports[0].id).toBe('p');
+  const definition = deviceDefinition({
+    tag: 'SW', name: 'Switch', manufacturer: 'Example', model: '48',
+    ports: [{ id: 'p', dir: 'both', label: 'LAN', connector: 'RJ45', signal: 'network',
+      capabilities: { protocols: ['Dante'], speedMbps: 1000, power: { role: 'source', watts: 30 } },
+      assignment: { address: '10.0.0.5' } }],
+  }, []);
+  if (definition.kind !== 'device') throw Error();
+  expect(definition.device.ports[0]).not.toHaveProperty('assignment');
+  const project = blankProject();
+  project.nodes = ['A', 'B'].map((id, i) => {
+    const data = instantiateDevice(definition.device, id, () => id);
+    data.ports[0]!.assignment = { address: '10.0.0.' + (i + 1) };
+    return { id, type: 'database', position: { x: i * 400, y: 0 }, data };
+  });
+  const first = project.nodes[0]!.data;
+  expect(instantiateDevice(definition.device, 'A', () => 'new', first.ports).ports).toEqual(first.ports);
+  for (const [source, target] of [['A', 'B'], ['B', 'A']] as const) {
+    const link = { source, target, sourceHandle: source, targetHandle: target };
+    expect(orientConnection(link, id => project.nodes.find(n => n.id === id))).toEqual(link);
+    project.edges = [{ ...link, id: 'wire' }];
+    expect(parseProject(JSON.stringify(project)).nodes).toEqual(project.nodes);
+    expect(checkDrawing(project.nodes, project.edges, []).some(f => f.severity === 'error')).toBe(false);
+  }
+  const snapshot = () => structuredClone({ schematic: { nodes: project.nodes, edges: project.edges,
+    signals: project.signals!, grid: project.settings! }, room: { room: project.room!, items: [] } });
+  const history = createDocumentHistory();
+  history.record(snapshot());
+  const session = await create(await setup());
+  await session.checkpoint(project, 'Patched');
+  first.ports[0].assignment.address = '10.0.0.8';
+  const previous = history.undo('schematic', snapshot())!;
+  const restored = await session.restore((await session.versions())[0]!.id, project);
+  expect(restored.nodes).toEqual(previous.nodes);
+  expect(restored.nodes.map(n => n.data.ports[0].assignment.address)).toEqual(['10.0.0.1', '10.0.0.2']);
+});

@@ -43,7 +43,7 @@ const deviceHeight = (d: AVDeviceData) => {
   const ports = d.ports ?? [];
   const rows = Math.max(
     ports.filter((p) => p.dir === "in").length,
-    ports.filter((p) => p.dir === "out").length,
+    ports.filter((p) => p.dir !== "in").length,
     1,
   );
   return HEADER_H + COLHEAD_H + rows * ROW_H + PAD_B;
@@ -110,7 +110,7 @@ function finite(value: unknown, fallback?: number) {
 const deviceOf = (n: Node) => n.data as unknown as AVDeviceData;
 
 function portIndex(ports: DevicePort[], id: unknown, dir: "in" | "out") {
-  return ports.filter((p) => p.dir === dir).findIndex((p) => p.id === id);
+  return ports.filter((p) => (p.dir === "in") === (dir === "in")).findIndex((p) => p.id === id);
 }
 
 const rackUnits = (value: unknown) => Math.min(100, Math.max(1, Math.floor(finite(value, 24))));
@@ -157,7 +157,7 @@ function deviceSvg(
   const d = deviceOf(n);
   const ports = d.ports ?? [];
   const ins = ports.filter((p) => p.dir === "in");
-  const outs = ports.filter((p) => p.dir === "out");
+  const outs = ports.filter((p) => p.dir !== "in");
   const h = deviceHeight(d);
   const mid = at.x + W / 2;
 
@@ -310,7 +310,9 @@ function edgeAnchor(node: Node, handle: string | null | undefined, output: boole
   const at = ctx.absolute(node);
   const { w, h } = nodeSize(node);
   if (node.type === "database") {
-    const i = portIndex(deviceOf(node).ports ?? [], handle, output ? "out" : "in");
+    const ports = deviceOf(node).ports ?? [];
+    output = ports.find(p => p.id === handle)?.dir !== "in";
+    const i = portIndex(ports, handle, output ? "out" : "in");
     if (i === -1) return null;
     return { x: at.x + (output ? w : 0), y: at.y + portY(i), side: output ? Position.Right : Position.Left };
   }
@@ -480,7 +482,7 @@ function scheduleRows(nodes: Node[], edges: Edge[]) {
       manufacturer: d.manufacturer ?? "",
       model: d.model ?? "",
       inputs: ports.filter((p) => p.dir === "in").length,
-      outputs: ports.filter((p) => p.dir === "out").length,
+      outputs: ports.filter((p) => p.dir !== "in").length,
       ports: ports.map((p) => ({
         label: p.label,
         dir: p.dir,
@@ -947,7 +949,7 @@ export function buildViewerHtml({
       d.ports.map(function(p){
         var c = (SIGNALS.get(p.signal) || {}).color || "#888";
         return '<tr><td><span class="sw" style="background:' + c + '"></span>' +
-          escapeHtml(p.label) + ' <span style="opacity:.55">' + (p.dir === "in" ? ${json(t("In"))} : ${json(t("Out"))}) +
+          escapeHtml(p.label) + ' <span style="opacity:.55">' + (p.dir === "both" ? "↔" : p.dir === "in" ? ${json(t("In"))} : ${json(t("Out"))}) +
           (p.connector ? " · " + escapeHtml(p.connector) : "") + '</span></td></tr>';
       }).join("") + '</table>' +
       (links.length

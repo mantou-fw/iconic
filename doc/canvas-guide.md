@@ -234,3 +234,10 @@ apply it to that device. Connected ports must remain present.
 A room template creates a separate project with new room item IDs. Links to
 schematic devices in the original project are cleared. Use **Export library**
 and **Import library** to transfer definitions and their version histories.
+
+### Physical port settings
+
+Hover a port and open its gear. Select Bidirectional for one jack that can
+accept either end of a cable. The protocols, speed and power rating travel
+with a library definition. IP and VLAN assignments belong to this instance.
+Connected ports cannot change to an incompatible direction.

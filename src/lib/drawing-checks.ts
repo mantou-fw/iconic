@@ -65,10 +65,10 @@ export function checkDrawing(nodes: Node[], edges: Edge[], roomItems: RoomItem[]
     const source = byId.get(edge.source);
     const target = byId.get(edge.target);
     const out = source?.type === "database"
-      ? (source.data as unknown as AVDeviceData).ports?.find((port) => port.id === edge.sourceHandle && port.dir === "out")
+      ? (source.data as unknown as AVDeviceData).ports?.find((port) => port.id === edge.sourceHandle && port.dir !== "in")
       : undefined;
     const input = target?.type === "database"
-      ? (target.data as unknown as AVDeviceData).ports?.find((port) => port.id === edge.targetHandle && port.dir === "in")
+      ? (target.data as unknown as AVDeviceData).ports?.find((port) => port.id === edge.targetHandle && port.dir !== "out")
       : undefined;
     const label = typeof edge.data?.label === "string" ? edge.data.label : "";
     const object = { kind: "edge" as const, id: edge.id, label: label || edge.id };
