@@ -257,3 +257,5 @@ constrained runs. Double-click the relevant bend handle to release a lock.
 ### Line jumps
 
 Toggle Line jumps in the legend editor. A horizontal arch and a gap in the vertical stroke mark unconnected crossings. This display option leaves the actual cables unchanged.
+
+Cable IDs align on free straight runs. Vertical labels rotate for reading and very short runs use a dashed leader. Click the label to edit it horizontally.

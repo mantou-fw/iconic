@@ -75,6 +75,7 @@ import {
   makeZoneData,
   ZONE_COLORS,
 } from "@/components/nodes/zone-node";
+import { placeLabels } from "@/lib/cable-labels";
 import { lineJumps } from "@/lib/jumps";
 import { assignLanes, measuredRuns } from "@/lib/lanes";
 import { RoutesContext, ObstaclesContext, type Rect } from "@/lib/obstacles";
@@ -1028,8 +1029,12 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
 
   const routed = useMemo(() => {
     const jumps = lineJumps(plan.routes, settings.lineJumps);
-    return new Map([...plan.routes].map(([id, route]) => [id, { ...route, cuts: jumps.get(id) }]));
-  }, [plan, settings.lineJumps]);
+    const routes = new Map([...plan.routes].map(([id, route]) => [id, { ...route, cuts: jumps.get(id) }]));
+    const labels = new Map(edges.map(e => [e.id, String(e.data?.label ?? "")]));
+    const placements = placeLabels(routes, labels, obstacles);
+    for (const [id, placement] of placements) routes.get(id)!.placement = placement;
+    return routes;
+  }, [plan, settings.lineJumps, edges, obstacles]);
 
   // Viewport changes are deliberately outside the inspection inputs.
   const [inspect] = useState(createInspector);
