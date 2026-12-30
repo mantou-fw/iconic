@@ -4,7 +4,7 @@ import { buildSwitchSchedule, isNetworkSwitch, isPortOccupied, patchPort, replac
 import { orientConnection } from "@/lib/port-connection";
 import { compareStored } from "@/lib/version-diff";
 import { SheetFrame, SheetPanel } from "./sheet-panel";
-import { frame, type Sheet, type Bounds } from "@/lib/sheet";
+import { frame, sidebarBounds, type Sheet, type Bounds } from "@/lib/sheet";
 import { useT } from "@/lib/i18n";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
@@ -1051,6 +1051,7 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
         room,
         roomItems: shownRoomItems,
         signals,
+        sheet: settings.sheet,
         absolute: (n: Node) => absolutePosition(n, all),
       };
       const { buildViewerHtml } = await htmlExportFeature.load();
@@ -1061,7 +1062,7 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
         `av-schematic-viewer-${stamp()}.html`, signal,
       );
     });
-  }, [rf, room, shownRoomItems, signals, exportTask, reloadTask]);
+  }, [rf, room, shownRoomItems, signals, settings.sheet, exportTask, reloadTask]);
 
   const retryExport = () => {
     if (!exportState) return;
@@ -1070,16 +1071,20 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
     else onExportImage(exportState.format);
   };
 
-  /** Device rectangles the router steers cables around. */
-  const obstacles = useMemo<Rect[]>(
-    () =>
-      nodes.filter(isObstacle).map((n) => {
-        const at = absolutePosition(n, nodes);
-        const { w, h } = sizeOf(n);
-        return { id: n.id, x: at.x, y: at.y, w, h };
-      }),
-    [nodes],
-  );
+  /** Devices and the reserved sheet sidebar keep cable runs and labels clear. */
+  const reserved = activeSheet && sidebarBounds(activeSheet);
+  const { x: sidebarX, y: sidebarY, width: sidebarWidth, height: sidebarHeight } = reserved ?? {};
+  const obstacles = useMemo<Rect[]>(() => {
+    const boxes = nodes.filter(isObstacle).map((n) => {
+      const at = absolutePosition(n, nodes);
+      const { w, h } = sizeOf(n);
+      return { id: n.id, x: at.x, y: at.y, w, h };
+    });
+    if (sidebarX !== undefined && sidebarY !== undefined && sidebarWidth && sidebarHeight) {
+      boxes.push({ id: "", x: sidebarX, y: sidebarY, w: sidebarWidth, h: sidebarHeight });
+    }
+    return boxes;
+  }, [nodes, sidebarX, sidebarY, sidebarWidth, sidebarHeight]);
 
   // Subscribe to measured handle positions, independently of the viewport transform.
   const measured = useStore(state => Array.from(state.nodeLookup.values()),
@@ -1303,7 +1308,7 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
         case "compare_versions":
           return compareStored(session, capture(), cmd.from, cmd.to).then(result => ok(cmd.type, result));
         case "get_project_context":
-          return ok(cmd.type, readProjectContext({ nodes: current, edges: rf.getEdges(), room, roomItems }));
+          return ok(cmd.type, readProjectContext({ nodes: current, edges: rf.getEdges(), room, roomItems, sheet: settings.sheet }));
 
         case "get_project_object":
           return ok(cmd.type, readProjectObject({ nodes: current, edges: rf.getEdges(), room, roomItems }, cmd.kind, cmd.id));
@@ -1928,7 +1933,7 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
           </button>}
           {saveStatus === 'error' && <><p>{t(saveError)}</p><button className="underline" onClick={() => void flush().catch(() => undefined)}>{t('Retry save')}</button></>}
         </div>
-        {sheetBounds && <SheetPanel initial={settings.sheet} bounds={sheetBounds}
+        {sheetBounds && <SheetPanel initial={settings.sheet} bounds={sheetBounds} session={session} capture={capture}
           preview={setDraftSheet} close={() => setSheetBounds(undefined)}
           apply={sheet => {
             setSettings(prev => ({ ...prev, sheet }));

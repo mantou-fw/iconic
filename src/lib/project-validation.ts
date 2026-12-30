@@ -1,3 +1,4 @@
+import { titleBlockSchema } from "./title-block-data";
 import { sheetSchema } from "./sheet";
 import { z } from "zod";
 import { datasheetReviewSchema, devicePowerSchema, provenanceSchema, roomDimensionsSchema, roomItemSchema } from "../../shared/ai-imports.mjs";
@@ -40,12 +41,7 @@ const rack = z.looseObject({
     tag: text.optional(), deviceId: id.optional(), linkStatus, color: text.optional(),
   })).optional(),
 });
-const titleFields = [
-  "company", "address", "cityStateZip", "phone", "website", "client", "project",
-  "projectNumber", "title", "description", "projectManager", "drawnBy", "checkedBy",
-  "date", "revised", "rev", "scale", "page", "notice",
-] as const;
-const title = z.looseObject(Object.fromEntries(titleFields.map((field) => [field, text.optional()])));
+const title = titleBlockSchema.partial().loose();
 const nodeBase = z.looseObject({ id, position, parentId: id.optional(), width: positive.optional(), height: positive.optional() });
 
 const node = z.discriminatedUnion("type", [

@@ -5,60 +5,9 @@ import { NodeResizer, useReactFlow, type NodeProps } from "@xyflow/react";
 import { useSignals } from "@/lib/signal-types";
 import { cn } from "@/lib/utils";
 
-export type TitleBlockData = {
-  company: string;
-  address: string;
-  cityStateZip: string;
-  phone: string;
-  website: string;
+import { type TitleBlockData } from "@/lib/title-block-data";
 
-  client: string;
-  project: string;
-  projectNumber: string;
-
-  title: string;
-  description: string;
-
-  projectManager: string;
-  drawnBy: string;
-  checkedBy: string;
-
-  date: string;
-  revised: string;
-  rev: string;
-  scale: string;
-  page: string;
-
-  notice: string;
-};
-
-export const makeTitleBlockData = (): TitleBlockData => ({
-  company: "COMPANY NAME",
-  address: "Company Address",
-  cityStateZip: "City, State  ZIP",
-  phone: "+1 (000) 000-0000",
-  website: "company.com",
-
-  client: "",
-  project: "",
-  projectNumber: "",
-
-  title: "AV SYSTEM SCHEMATIC",
-  description: "Headend / Rack Schematics",
-
-  projectManager: "",
-  drawnBy: "",
-  checkedBy: "",
-
-  date: new Date().toISOString().slice(0, 10),
-  revised: "",
-  rev: "A",
-  scale: "NONE",
-  page: "1 OF 1",
-
-  notice:
-    "This drawing is the property of the company named above. It may not be reproduced, altered or disclosed without written permission.",
-});
+export { makeTitleBlockData, type TitleBlockData } from "@/lib/title-block-data";
 
 /* Bare inputs so the block reads as a drawing sheet, not a form. */
 function Field({

@@ -277,3 +277,38 @@ node positions. Check the print preview before applying. Lock the layout to
 keep the paper fixed while editing. To refit or return to Free canvas, unlock
 the layout first. PDF uses the selected physical dimensions. Image and PDF
 exports stop if artwork extends beyond the printable area.
+
+#### Engineering sidebar
+
+In **Drawing sheet**, select **Add engineering sidebar** and set the reserved
+width in millimeters. Enter the company and contact details, then open
+**Drawing identification** to fill in the drawing number, project, revision,
+date, page, scale, author, checker and notice. A PNG, JPEG or WebP logo up to
+512 KB is optional and is embedded in the project. **Copy drawing title block**
+copies the first free-standing block's fields into the sidebar. The original
+block remains editable in its drawing position.
+
+Use the arrows to order **Legend**, **Schedules**, **General notes** and
+**Revision history**. Each holds labeled rows. Select **Show when populated**
+to omit empty sections, **Heading only** to collapse one, or **Hidden** to
+exclude it from the drawing. Drawing identification stays anchored at the
+bottom. Legend and schedule rows are entered by the sheet author. In revision
+history, select a retained version and **Add change summary** to record the
+current comparison counts. These counts are saved with the row and stay fixed
+as the drawing changes.
+
+**Save template** writes a reusable JSON file locally with the width, logo,
+title fields, section settings and legend, schedule and note rows. Revision
+history entries stay with the project. On another fixed sheet, turn on the
+sidebar, choose **Load template** and update the drawing-specific fields. A
+locked sheet keeps its current width when you load a template. Existing
+revision rows stay with the sheet.
+Use **Apply** to save the sidebar as a single undoable drawing edit.
+
+To verify, apply the same template in two projects and change the drawing
+number independently. Remove the logo, add a long project name or schedule
+entry, and switch to smaller paper. The sidebar stays inside the printable
+margins and clear of routed cables. The print preview flags overflowing
+sections. Increase the area or shorten those sections before exporting to
+PDF, SVG, PNG or the offline HTML viewer. Open an older project with a
+free-standing title block to verify that it still displays and edits normally.

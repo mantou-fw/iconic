@@ -1,5 +1,6 @@
 import type { Edge, Node } from "@xyflow/react";
 import { deviceIdentities, displayDeviceTag } from "./device-identity";
+import { describeSheet, type Sheet } from "./sheet";
 import type { RoomItem, RoomSpec } from "./room";
 
 export const projectObjectKinds = ["node", "cable", "room-item"] as const;
@@ -10,6 +11,7 @@ type ProjectRead = {
   edges: Edge[];
   room: RoomSpec;
   roomItems: RoomItem[];
+  sheet?: Sheet;
 };
 
 function describeNode(node: Node, detail: boolean) {
@@ -46,6 +48,7 @@ export function readProjectContext(project: ProjectRead) {
   const tags = new Map(deviceIdentities(project.nodes).map(({ id, tag }) => [id, tag]));
   return {
     version: 1,
+    ...(project.sheet ? { sheet: describeSheet(project.sheet) } : {}),
     nodes: project.nodes.map((node) => describeNode(node, false)),
     cables: project.edges.map((edge) => describeCable(edge, nodes)),
     room: {
