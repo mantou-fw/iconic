@@ -70,21 +70,30 @@ export function templateItems(items: RoomItem[], nextId: () => string): RoomItem
 export function deviceDefinition(device: AVDeviceData, signals: SignalDef[]): LibraryContent {
   const available = new Set(device.ports.map(port => port.signal));
   const copied = structuredClone(device);
+  delete copied.poeBudgetOverride;
   copied.ports = copied.ports.map(port => {
-    const { libraryPortId, assignment, ...fields } = port;
+    const { libraryPortId, assignment, poeOverride, ...fields } = port;
     return { ...fields, id: libraryPortId ?? fields.id };
   });
   return { kind: "device", device: copied, signals: structuredClone(signals.filter(signal => available.has(signal.key))) };
 }
 
 export function instantiateDevice(definition: AVDeviceData, tag: string, nextId: () => string, previous: DevicePort[] = []): AVDeviceData {
+  const copyDefinition = structuredClone(definition);
+  delete copyDefinition.poeBudgetOverride;
+  const definitionKeys = new Set(definition.ports.map(port => port.libraryPortId ?? port.id));
+  if (previous.some(port => port.poeOverride && !definitionKeys.has(port.libraryPortId ?? port.id))) {
+    throw new Error("datasheetReview.assignedPort");
+  }
   return {
-    ...structuredClone(definition), tag,
-    ports: definition.ports.map(port => {
+    ...copyDefinition, tag,
+    ports: copyDefinition.ports.map(port => {
       const key = port.libraryPortId ?? port.id;
       const matched = previous.find(item => (item.libraryPortId ?? item.id) === key);
-      const copy = structuredClone(port);
+      const copy = port;
       delete copy.assignment;
+      delete copy.poeOverride;
+      if (matched?.poeOverride) copy.poeOverride = { ...matched.poeOverride };
       if (matched?.side) copy.side = matched.side;
       if (matched?.order !== undefined) copy.order = matched.order;
       if (matched?.assignment) copy.assignment = { ...matched.assignment };

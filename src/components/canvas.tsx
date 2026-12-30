@@ -1,5 +1,7 @@
 import { buildNetworkPlan } from "@/lib/network-plan";
 import { NetworkDrawingContext } from "./network-drawing-context";
+import { calculatePoe } from "@/lib/poe-budget";
+import { applyPoeOverride } from "@/lib/poe-overrides";
 import { NetworkButton, NetworkView, type NetworkFocus } from "./network-view";
 import { buildSwitchSchedule, isNetworkSwitch, isPortOccupied, patchPort, replaceCable, validatePatch, type PatchError, type PortRef } from "@/lib/switch-schedule";
 import { orientConnection } from "@/lib/port-connection";
@@ -1162,6 +1164,7 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
       const existing = normalizeDeviceData(node.data);
       const next = instantiateDevice(content.device, existing.tag, nextId, existing.ports);
       next.networkSwitch = existing.networkSwitch ?? next.networkSwitch;
+      if (existing.poeBudgetOverride) next.poeBudgetOverride = { ...existing.poeBudgetOverride };
       const valid = new Map(next.ports.map(port => [port.id, port.dir]));
       const incident = rf.getEdges().filter(edge => edge.source === target || edge.target === target);
       const connected = new Set(incident.flatMap(edge => [
@@ -1216,7 +1219,7 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
         message,
       });
 
-      if (!loaded || ((blocked || reviewLinks) && !['compare_versions', 'get_switch_schedule', 'get_state', 'get_room', 'get_project_context', 'get_project_object'].includes(cmd.type))) {
+      if (!loaded || ((blocked || reviewLinks) && !['compare_versions', 'get_switch_schedule', 'calculate_poe', 'get_state', 'get_room', 'get_project_context', 'get_project_object'].includes(cmd.type))) {
         return fail(cmd.type, 'Project is loading or its version manager is open. Retry after it closes.');
       }
       const current = rf.getNodes();
@@ -1313,6 +1316,9 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
           const networkPlan = buildNetworkPlan(current, edges, settings.networks);
           return ok(cmd.type, { switches: buildSwitchSchedule(current, edges, networkPlan), networkPlan });
         }
+
+        case "calculate_poe":
+          return ok(cmd.type, calculatePoe(current, rf.getEdges()));
 
         case "compare_versions":
           return compareStored(session, capture(), cmd.from, cmd.to).then(result => ok(cmd.type, result));
@@ -1983,6 +1989,7 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
             ...node, data: { ...node.data, ports: (node.data as AVDeviceData).ports.map(port => port.id === at.portId
               ? { ...port, assignment } : port) },
           }))}
+          onPoeOverride={edit => setNodes(current => applyPoeOverride(current, edit))}
           onSwitch={(id, networkSwitch) => rf.updateNodeData(id, { networkSwitch })} />}
         {libraryOpen && <ReusableLibraryDialog devices={identities} onClose={() => setLibraryOpen(false)}
           captureDevice={captureLibraryDevice}

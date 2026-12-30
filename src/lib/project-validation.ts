@@ -4,6 +4,7 @@ import { z } from "zod";
 import { datasheetReviewSchema, devicePowerSchema, provenanceSchema, roomDimensionsSchema, roomItemSchema } from "../../shared/ai-imports.mjs";
 
 import { t } from "./i18n";
+import { poeBudgetOverrideSchema, poePortOverrideSchema } from "./poe-overrides";
 import { networkModes } from "./switch-schedule";
 import { addressModes } from "./network-plan";
 
@@ -28,6 +29,7 @@ const port = z.looseObject({
     address: text.optional(), mode: z.enum(networkModes).optional(), vlan: vlan.optional(),
     networkId: id.optional(), addressMode: z.enum(addressModes).optional(), trunkVlans: z.array(vlan).optional(),
   }).optional(),
+  poeOverride: poePortOverrideSchema.optional(),
   connector: text.optional(), signal: id.optional(),
 });
 const device = z.looseObject({
@@ -37,6 +39,7 @@ const device = z.looseObject({
   fields: z.array(z.looseObject({ id: id.optional(), name: text.optional(), type: text.optional() })).optional(),
   dimensions: z.looseObject({ w: positive, h: positive, d: positive }).partial().optional(),
   rackUnits: positive.optional(), provenance: provenanceSchema.optional(),
+  poeBudgetOverride: poeBudgetOverrideSchema.optional(),
   powerCapabilities: devicePowerSchema.optional(), datasheetReview: datasheetReviewSchema.optional(),
 });
 const linkStatus = z.enum(["needs-review", "unlinked"]).optional();

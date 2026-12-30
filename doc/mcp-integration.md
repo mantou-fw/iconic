@@ -101,6 +101,17 @@ Call the read-only `get_switch_schedule` tool with no arguments. It returns `{ s
 
 The schedule exposes no write commands. New network connections through `connect_devices` reject occupied physical ports. An exact repeat with the same endpoint IDs and cable label returns success for the existing patch. Pass explicit stable endpoint IDs to retry a command reliably.
 
+### PoE budgets
+
+Call the read-only `calculate_poe` tool with no arguments. It returns `{ unit: "W", switches: [...] }`, the same calculation shown in **Network → PoE budgets**. The report identifies each switch, port, connection and peer by stable IDs. Switch budgets, port limits and endpoint demands include watts, origin and evidence where available.
+
+- The calculator uses the supply budget and PoE roles and wattages approved from datasheets. Legacy capability values with no source retain an unknown evidence basis. A port's supply limit and a powered endpoint's demand are evaluated in watts.
+- Use **Edit supply**, **Edit port PoE**, or **Edit endpoint PoE** to enter a project override. Choose published, measured, or assumed and supply a source. Leave watts empty for an unknown value, or enter `0` for a known zero. **Remove override** restores the underlying capability. Overrides stay in the project and survive a compatible library refresh with matching port IDs.
+- Known loads are counted once per physical patch regardless of cable direction. A switch powering another switch counts the demand on its supplying port. An uplink with unknown roles at both switches remains unresolved on both sides until its direction is established. Known limit or budget violations are reported even when some demand is unknown.
+- `knownDemandWatts` sums known demand. `remainingWatts` is `null` when supply, demand, or power direction is unresolved. `knownRemainingWatts` shows supply minus known demand where supply is available. A negative value is a deficit. `unknownLoadCount` counts assigned loads with unspecified demand, and `unresolvedPatchCount` counts adjacent patches whose power direction is unknown. Port incompatibilities, switch overloads, and incomplete data have separate issue codes.
+
+To verify, open **Network → PoE budgets** with a switch and three patched endpoints. Enter a 120 W supply, port limits of 60 W and endpoint demands of 72 W, 40 W and 40 W. Check that demand is 152 W, the switch shows −32 W, and the first port shows −12 W. Add a fourth patched endpoint with unknown demand and verify that remaining watts is unknown while the known −32 W deficit remains visible. Repatch the 72 W endpoint to a spare 90 W port and check that the switch total stays the same while the new port shows 18 W of headroom. Run `calculate_poe` after each edit to compare the same figures by ID.
+
 ### Version comparison
 
 Call `compare_versions` without parameters for retained IDs. Pass `from` to compare with the working drawing or both `from` and `to` for two retained versions. This read-only tool reports changed fields by stable ID. Image content is omitted. In Projects and versions, preview the baseline and select **Compare with** to inspect the same changes.
