@@ -7,6 +7,7 @@ import {
   LibraryBig,
   ChevronDown,
   FileDown,
+  FileSearch,
   FileImage,
   FileType,
   FolderOpen,
@@ -79,6 +80,7 @@ export function FileMenu({
   onSheet,
   onReview,
   onLibrary,
+  onDatasheets,
   onOpen,
   onSaveJson,
   onExportXlsx,
@@ -95,6 +97,7 @@ export function FileMenu({
   onSheet: () => void;
   onReview: () => void;
   onLibrary: () => void;
+  onDatasheets: () => void;
   onOpen: () => void;
   onSaveJson: () => void;
   onExportXlsx: () => void;
@@ -186,6 +189,7 @@ export function FileMenu({
             <Item icon={Sheet} label={t("Drawing sheet")} onClick={run(onSheet)} />
             <Item icon={ClipboardCheck} label={t("Drawing checks")} onClick={run(onReview)} />
             <Item icon={LibraryBig} label={t("Reusable library")} onClick={run(onLibrary)} />
+            <Item icon={FileSearch} label={t("datasheetReview.title")} onClick={run(onDatasheets)} />
             <Item
               icon={Sheet}
               label={t("Export schedules")}

@@ -56,6 +56,9 @@ import {
 import { ShapeNode, makeShapeData } from "@/components/nodes/shape-node";
 import { FileMenu } from "@/components/file-menu";
 import { DrawingReview } from "@/components/drawing-review";
+import { DatasheetReviewDialog } from "@/components/datasheet-review-dialog";
+import { checkReviewedUpgrade } from "@/lib/datasheet-review";
+import { submitReview, useDatasheetReviews } from "@/lib/datasheet-review-queue";
 import { ReusableLibraryDialog } from "@/components/reusable-library-dialog";
 import { deviceDefinition, instantiateDevice, templateItems, type LibraryContent } from "@/lib/reusable-library";
 import { createInspector, type DrawingFinding } from "@/lib/drawing-checks";
@@ -269,6 +272,8 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
   const [review, setReview] = useState<"drawing" | "xlsx" | "html" | "pdf" | "png" | "svg" | null>(null);
   const [roomSelection, setRoomSelection] = useState<string>();
   const [libraryOpen, setLibraryOpen] = useState(false);
+  const [datasheetOpen, setDatasheetOpen] = useState(false);
+  const { pending: datasheetPending, stage: stageDatasheet, remove: removeDatasheet } = useDatasheetReviews();
   const paneRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const pendingImagePos = useRef<Point | null>(null);
@@ -1100,7 +1105,13 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
       const existing = normalizeDeviceData(node.data);
       const next = instantiateDevice(content.device, existing.tag, nextId, existing.ports);
       const valid = new Map(next.ports.map(port => [port.id, port.dir]));
-      if (rf.getEdges().some(edge => (edge.source === target && !["out", "both"].includes(valid.get(edge.sourceHandle ?? "") ?? ""))
+      const incident = rf.getEdges().filter(edge => edge.source === target || edge.target === target);
+      const connected = new Set(incident.flatMap(edge => [
+        ...(edge.source === target && edge.sourceHandle ? [edge.sourceHandle] : []),
+        ...(edge.target === target && edge.targetHandle ? [edge.targetHandle] : []),
+      ]));
+      checkReviewedUpgrade(existing, next, connected);
+      if (incident.some(edge => (edge.source === target && !["out", "both"].includes(valid.get(edge.sourceHandle ?? "") ?? ""))
         || (edge.target === target && !["in", "both"].includes(valid.get(edge.targetHandle ?? "") ?? "")))) {
         throw new Error("This version would remove a connected port.");
       }
@@ -1195,6 +1206,8 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
               provenance: d.provenance,
               dimensions: d.dimensions,
               rackUnits: d.rackUnits,
+              powerCapabilities: d.powerCapabilities,
+              datasheetReview: d.datasheetReview?.importId,
               position: n.position,
               ports: (d.ports ?? []).map((p) => ({
                 id: p.id,
@@ -1203,6 +1216,7 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
                 side: p.side, order: p.order, capabilities: p.capabilities, assignment: p.assignment,
                 signal: p.signal,
                 connector: p.connector,
+                libraryPortId: p.libraryPortId,
               })),
             };
           }),
@@ -1380,6 +1394,13 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
 
         case "import_product":
         case "add_device": {
+          if (cmd.type === "import_product" && cmd.review) {
+            const { type, ...product } = cmd;
+            return submitReview({ ...product, review: cmd.review }, stageDatasheet).then(result => ok(type, {
+              ...result, importId: cmd.review?.importId,
+              next: result.status === "awaiting_review" ? "Open Datasheet reviews in iconic to approve a reusable library definition." : undefined,
+            }));
+          }
           const used = new Set(identities.map((device) => tagKey(device.tag)));
           if (cmd.tag !== undefined && !tagKey(cmd.tag)) return fail(cmd.type, t("Enter a device tag."));
           if (cmd.tag && used.has(tagKey(cmd.tag))) return fail(cmd.type, t("That device tag is already in use."));
@@ -1519,7 +1540,7 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
           return fail((cmd as { type: string }).type ?? "?", "Unknown command");
       }
     },
-    [session, capture, rf, setNodes, setEdges, settings, room, roomItems, shownRoomItems, signals, loaded, blocked, reviewLinks, t],
+    [session, capture, rf, setNodes, setEdges, settings, room, roomItems, shownRoomItems, signals, loaded, blocked, reviewLinks, t, stageDatasheet],
   );
 
   const aiStatus = useAIBridge(runCommand);
@@ -1658,7 +1679,7 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
     };
 
     const onKey = (e: KeyboardEvent) => {
-      if (blocked || reviewLinks || !loaded || typing(e.target)) return;
+      if (blocked || reviewLinks || datasheetOpen || !loaded || typing(e.target)) return;
       const mod = e.metaKey || e.ctrlKey;
 
       if (mod && e.key.toLowerCase() === "z") {
@@ -1715,7 +1736,7 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("keyup", onKeyUp);
     };
-  }, [blocked, loaded, changeTool, duplicateSelection, restoreHistory, setNodes, showRoom, reviewLinks, tool]);
+  }, [blocked, loaded, changeTool, duplicateSelection, restoreHistory, setNodes, showRoom, reviewLinks, datasheetOpen, tool]);
 
   /* -------------------------------------------------- properties panel */
 
@@ -1847,6 +1868,9 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
           {(duplicateDevices.length > 0 || pendingLinks.length > 0) && (
             <button className="ml-2 underline" onClick={() => setReviewLinks(true)}>{t("Review device references")}</button>
           )}
+          {datasheetPending.length > 0 && <button className="ml-2 underline" onClick={() => setDatasheetOpen(true)}>
+            {t("datasheetReview.title")} ({datasheetPending.length})
+          </button>}
           {saveStatus === 'error' && <><p>{t(saveError)}</p><button className="underline" onClick={() => void flush().catch(() => undefined)}>{t('Retry save')}</button></>}
         </div>
         {sheetBounds && <SheetPanel initial={settings.sheet} bounds={sheetBounds}
@@ -1861,6 +1885,7 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
           onProjects={onProjects}
           onReview={() => setReview("drawing")}
           onLibrary={() => setLibraryOpen(true)}
+          onDatasheets={() => setDatasheetOpen(true)}
           onOpen={() => projectInputRef.current?.click()}
           onSaveJson={onSaveJson}
           onExportXlsx={() => requestExport("xlsx")}
@@ -1877,6 +1902,8 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
           captureDevice={captureLibraryDevice}
           captureRoom={() => ({ kind: "room", room: structuredClone(room), items: structuredClone(roomItems) })}
           onUse={useLibraryEntry} />}
+        {datasheetOpen && <DatasheetReviewDialog pending={datasheetPending} stage={stageDatasheet} remove={removeDatasheet}
+          close={() => setDatasheetOpen(false)} />}
         {review && !showRoom && <DrawingReview key={review} findings={findings} format={review === "drawing" ? undefined : review}
           onClose={() => setReview(null)}
           onProceed={() => { setReview(null); if (review !== "drawing") exportFormat(review); }}
@@ -1989,7 +2016,7 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
                 // via selectionOnDrag, so Shift is deliberately not bound to that too.
                 multiSelectionKeyCode={showRoom ? null : "Shift"}
                 selectionKeyCode={showRoom ? null : "Shift"}
-                deleteKeyCode={showRoom ? null : ["Backspace", "Delete"]}
+                deleteKeyCode={showRoom || datasheetOpen ? null : ["Backspace", "Delete"]}
                 snapToGrid={settings.snapToGrid}
                 snapGrid={[settings.gridSize, settings.gridSize]}
                 connectionRadius={24}

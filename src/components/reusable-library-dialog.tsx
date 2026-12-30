@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { DatasheetFacts } from "@/components/datasheet-review-dialog";
 import { ImportEvidence } from "@/components/import-evidence";
 import { downloadBlob } from "@/lib/download";
 import { useT } from "@/lib/i18n";
@@ -115,7 +116,12 @@ export function ReusableLibraryDialog({ devices, captureDevice, captureRoom, onU
           {details.kind === "device" ? <>
             <p>{[details.device.manufacturer, details.device.model].filter(Boolean).join(" · ")}</p>
             <ul className="my-1 space-y-0.5">{details.device.ports.map(port => <li key={port.id}>{port.label} · {port.connector || port.signal}</li>)}</ul>
-            {details.device.provenance && <ImportEvidence provenance={details.device.provenance} />}
+            {details.device.provenance && (details.device.datasheetReview
+              ? <details className="my-2">
+                <summary className="mb-2 cursor-pointer">{t("datasheetReview.sources")}</summary>
+                <DatasheetFacts review={details.device.datasheetReview} provenance={details.device.provenance} />
+              </details>
+              : <ImportEvidence provenance={details.device.provenance} />)}
           </> : <>
             <p>{details.room.name} · {details.items.length} {t("Room objects")}</p>
             {details.room.imports?.map(entry => <ImportEvidence key={entry.importId} provenance={entry.provenance} estimated={entry.dimensionBasis === "estimated"} />)}

@@ -20,3 +20,7 @@ Example user request: “Use av-schematic. Create a node for the model in this d
 Example user request: “Use av-schematic. Generate a room layout from these photos. The room is 6 m wide, 5 m deep and 2.7 m high. Preserve existing items.”
 
 Clients with MCP prompt support can invoke `product_from_datasheet` or `room_from_image`. These prompts guide the same workflow; attachments stay with the AI client. The local MCP bridge does not need model credentials or an in-app agent launcher.
+
+### Reusable library definitions
+
+When the user wants to reuse a device across jobs, send the `review` form of `import_product`. Pass empty legacy port arrays and put physical jacks in `review.ports` with stable keys. Use `dir: "both"` for a single bidirectional jack. Submit each connector, speed, protocol, PoE, rack or power claim with its source index in `provenance.sources`, basis and confidence. Include conflicting claims and flag unresolved assumptions. Unknowns are omitted. Reuse the same import ID and payload on retry. Direct the user to **Datasheet reviews** in iconic to approve a new library entry or revision. An awaiting-review reply means the draft is queued.
