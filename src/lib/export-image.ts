@@ -1,5 +1,6 @@
 import { frame, pagePoints, paperSize, overflows, type Sheet } from "./sheet";
 import { t } from "./i18n";
+import { layoutSidebar } from "./sheet-sidebar-layout";
 import { getNodesBounds, getViewportForBounds, type Node } from "@xyflow/react";
 import { toBlob, toPng, toSvg } from "html-to-image";
 import { downloadBlob, stamp } from "./download";
@@ -95,18 +96,22 @@ export async function exportDrawing({
   signal,
 }: Options) {
   if (signal?.aborted) return;
-  if (nodes.length === 0) {
+  if (!nodes.length && !sheet?.sidebarContent) {
     throw new Error(t("Nothing to export — the canvas is empty."));
   }
 
   const element = viewportElement();
-  const bounds = drawingBounds(element, nodes, zoom);
-  if (!bounds.width || !bounds.height) {
+  const bounds = nodes.length ? drawingBounds(element, nodes, zoom) : { x: 0, y: 0, width: 0, height: 0 };
+  if (nodes.length && (!bounds.width || !bounds.height)) {
     throw new Error(t("Nothing to export — the canvas is empty."));
   }
 
-  if (sheet && overflows(sheet, bounds)) {
+  if (sheet && nodes.length && overflows(sheet, bounds)) {
     throw new Error(t("Drawing exceeds the printable area. Fit the drawing before export."));
+  }
+  const sidebar = sheet && !preview && layoutSidebar(sheet, t);
+  if (sidebar && sidebar.overflow.length) {
+    throw new Error(`${t("sheetSidebar.overflow")} ${sidebar.overflow.map((group) => t("sheetSidebar." + group)).join(", ")}`);
   }
   const page = sheet && frame(sheet);
   const mm = sheet && paperSize(sheet);

@@ -19,7 +19,9 @@ import type {
   AVDeviceData,
   DevicePort,
 } from "@/components/nodes/av-device-node";
-import type { TitleBlockData } from "@/components/nodes/title-block";
+import type { TitleBlockData } from "./title-block-data";
+import { frame, sidebarBounds, type Sheet } from "./sheet";
+import { layoutSidebar } from "./sheet-sidebar-layout";
 
 /**
  * Builds a self-contained, read-only viewer for a client.
@@ -562,6 +564,7 @@ export function buildViewerHtml({
   roomItems: projectRoomItems,
   signals: projectSignals = DEFAULT_SIGNALS,
   renderedEdges = new Map(),
+  sheet,
   absolute: getAbsolute,
 }: {
   nodes: Node[];
@@ -570,6 +573,7 @@ export function buildViewerHtml({
   roomItems: RoomItem[];
   signals?: SignalDef[];
   renderedEdges?: ReadonlyMap<string, RenderedEdge>;
+  sheet?: Sheet;
   absolute: (n: Node) => { x: number; y: number };
 }) {
   const validSignals = projectSignals.filter((signal) => typeof signal?.key === "string");
@@ -594,10 +598,15 @@ export function buildViewerHtml({
   const devices = nodes.filter((n) => n.type === "database");
   const tags = new Map(deviceIdentities(devices).map((device) => [device.id, device.tag]));
   const others = nodes.filter((n) => !["zone", "database"].includes(n.type ?? ""));
-  // The first title block also identifies the document in the viewer header.
   const titleNode = nodes.find((n) => n.type === "titleblock");
-  const title = (titleNode?.data ?? {}) as Partial<TitleBlockData>;
+  const title = sheet?.sidebarContent?.title ?? (titleNode?.data ?? {}) as Partial<TitleBlockData>;
+  const sidebar = sheet && layoutSidebar(sheet, t);
+  if (sidebar && sidebar.overflow.length) {
+    throw new Error(`${t("sheetSidebar.overflow")} ${sidebar.overflow.map((group) => t("sheetSidebar." + group)).join(", ")}`);
+  }
   const obstacles = devices.map((n) => ({ id: n.id, ...absolute(n), ...nodeSize(n) }));
+  const reserved = sheet && sidebarBounds(sheet);
+  if (reserved) obstacles.push({ id: "", x: reserved.x, y: reserved.y, w: reserved.width, h: reserved.height });
   const ctx: Ctx = { nodes, absolute, signals, renderedEdges, obstacles };
   const cables = edges.map((edge) => cableSvg(edge, ctx)).filter((edge) => edge !== null);
 
@@ -609,7 +618,8 @@ export function buildViewerHtml({
     parts.push(cable.bounds);
     if (cable.labelBounds) parts.push(cable.labelBounds);
   }
-  if (!parts.length) parts.push({ x: 0, y: 0, width: 800, height: 600 });
+  const page = sheet && sidebar && frame(sheet);
+  if (!parts.length && !page) parts.push({ x: 0, y: 0, width: 800, height: 600 });
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   for (const part of parts) {
     minX = Math.min(minX, part.x);
@@ -618,7 +628,15 @@ export function buildViewerHtml({
     maxY = Math.max(maxY, part.y + part.height);
   }
   const margin = 60;
-  const viewBox = `${minX - margin} ${minY - margin} ${maxX - minX + margin * 2} ${maxY - minY + margin * 2}`;
+  const left = page ? Math.min(page.x, minX) : minX - margin;
+  const top = page ? Math.min(page.y, minY) : minY - margin;
+  const right = page ? Math.max(page.x + page.width, maxX) : maxX + margin;
+  const bottom = page ? Math.max(page.y + page.height, maxY) : maxY + margin;
+  const viewBox = `${left} ${top} ${right - left} ${bottom - top}`;
+  const border = page && sheet.border
+    ? `<rect x="${page.x + page.margin}" y="${page.y + page.margin}" width="${page.width - page.margin * 2}"
+      height="${page.height - page.margin * 2}" fill="none" stroke="var(--muted)"/>`
+    : "";
 
   const marker = (id: number | string, color: string) =>
     `<marker id="arrow-${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6"
@@ -632,10 +650,12 @@ export function buildViewerHtml({
   const schematic = `<svg id="schematic" viewBox="${viewBox}" xmlns="http://www.w3.org/2000/svg">
   <defs>${markers}</defs>
   <g id="scene">
+    ${border}
     ${zones.map((n) => zoneSvg(n, absolute(n))).join("\n")}
     ${others.map((n) => simpleNodeSvg(n, absolute(n), tags)).join("\n")}
     ${cables.map((c) => c.svg).join("\n")}
     ${devices.map((n) => deviceSvg(n, absolute(n), signals)).join("\n")}
+    ${sidebar ? sidebar.svg : ""}
   </g>
 </svg>`;
 
@@ -649,6 +669,7 @@ export function buildViewerHtml({
     .join("");
 
   const meta = [
+    ["sheetSidebar.drawingNumber", sheet?.sidebarContent?.title.drawingNumber],
     ["Client", title.client],
     ["Project", title.project],
     ["Project No.", title.projectNumber],

@@ -7,6 +7,8 @@ import { blankProject, captureCanvas } from './canvas-project';
 import { db } from './db';
 import { readProject } from './project';
 import { parseProjectArchive } from './project-archive';
+import { defaultSheet } from './sheet';
+import { newSidebar } from './sheet-sidebar';
 
 Database.useIndexedDB(indexedDB, IDBKeyRange);
 const sessions: ProjectSession[] = [];
@@ -90,6 +92,24 @@ describe('real Couchbase Lite project storage', () => {
     const recovered = await session.restore(versions[1]!.id, restored);
     expect(recovered.room!.name).toBe('Unsaved work');
     expect((await session.versions()).find(item => item.id === savedVersion.id)).toEqual(savedVersion);
+  });
+
+  test('restores an older sheet sidebar with its stable drawing IDs and older free canvas files', async () => {
+    const session = await create(await setup());
+    const project = blankProject();
+    project.nodes.push({ id: 'legacy-block', type: 'titleblock', position: { x: 12, y: 10 }, data: { title: 'Free-standing' } });
+    const original = (await session.versions())[0]!;
+    project.settings.sheet = { ...defaultSheet, sidebar: 60, sidebarContent: newSidebar({ drawingNumber: 'AV-11' }) };
+    await session.checkpoint(project, 'Sheet setup');
+    const issued = (await session.versions())[0]!;
+    const draft = structuredClone(project);
+    draft.settings.sheet!.sidebarContent!.title.drawingNumber = 'AV-12';
+    await session.save(draft);
+    expect((await session.read()).settings.sheet).toEqual(draft.settings.sheet);
+    const restored = await session.restore(issued.id, draft);
+    expect(restored.settings.sheet).toEqual(project.settings.sheet);
+    expect(restored.nodes[0]!.id).toBe('legacy-block');
+    expect((await session.restore(original.id, restored)).settings.sheet).toBeUndefined();
   });
 
   test('serializes autosaves, captures input immediately and rejects stale sessions', async () => {

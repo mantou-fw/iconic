@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { sidebarContentSchema } from "./sheet-sidebar";
 
 export const sizes = {
   A0: [1189, 841],
@@ -15,6 +16,7 @@ export const sheetSchema = z
     height: z.number().min(10).max(5000),
     margin: z.number().nonnegative(),
     sidebar: z.number().nonnegative(),
+    sidebarContent: sidebarContentSchema.optional(),
     border: z.boolean(),
     locked: z.boolean(),
     x: z.number().finite(),
@@ -23,9 +25,23 @@ export const sheetSchema = z
   })
   .refine((s) => {
     const { width, height } = paperSize(s);
-    return width > s.margin * 2 + s.sidebar && height > s.margin * 2;
+    return width > s.margin * 2 + s.sidebar && height > s.margin * 2
+      && (!s.sidebarContent || s.sidebar > 0);
   });
 export type Sheet = z.infer<typeof sheetSchema>;
+export function describeSheet(sheet: Sheet) {
+  const { sidebarContent, ...geometry } = sheet;
+  if (!sidebarContent) return geometry;
+  const { logo, ...content } = sidebarContent;
+  return {
+    ...geometry,
+    sidebarContent: {
+      ...content,
+      ...(logo ? { logo: { embedded: true, length: logo.length } } : {}),
+    },
+  };
+}
+
 export type Bounds = { x: number; y: number; width: number; height: number };
 export const defaultSheet: Sheet = {
   paper: "A3",
@@ -52,6 +68,12 @@ export function paperSize(s: {
       ? [Math.max(s.width, s.height), Math.min(s.width, s.height)]
       : sizes[s.paper];
   return s.landscape ? { width: w, height: h } : { width: h, height: w };
+}
+
+export function sidebarBounds(s: Sheet): Bounds | undefined {
+  if (!s.sidebar) return undefined;
+  const { area } = frame(s);
+  return { x: area.x + area.width, y: area.y, width: s.sidebar * s.units, height: area.height };
 }
 
 export function frame(s: Sheet) {
