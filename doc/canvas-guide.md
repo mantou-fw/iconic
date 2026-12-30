@@ -312,3 +312,11 @@ margins and clear of routed cables. The print preview flags overflowing
 sections. Increase the area or shorten those sections before exporting to
 PDF, SVG, PNG or the offline HTML viewer. Open an older project with a
 free-standing title block to verify that it still displays and edits normally.
+
+### Plan IPv4 subnets and VLANs
+
+Open **Network → Subnets and VLANs**. Add a network with a name and a network-aligned IPv4 CIDR, then enter the gateway, owner and VLAN when known. To plan a device with several jacks, expand **Network interfaces** and edit each interface. The same assignments are available from **Port settings** on the drawing and from the switch schedule. Select a network and choose Static or DHCP. For static assignments, **Use next free IP** copies the current suggestion into the form. Access ports can inherit the selected network’s VLAN. For trunks, enter tagged VLAN IDs separated by commas. Choose **Apply** to commit a change and use the drawing’s normal undo and redo shortcuts.
+
+To verify the checks, add two independent networks with CIDR `192.0.2.0/29`, VLAN 10 and gateway `192.0.2.1`. On a two-interface DSP, assign `192.0.2.2` once in each network. Reusing that IP across the two network IDs is allowed, and assigning both jacks to one network flags both rows. Edit one gateway to `192.0.2.9` to see the subnet warning and the unavailable suggestion. An access port with no effective VLAN shows a missing VLAN check. A disconnected, ambiguous or incompletely configured patch can show unknown topology. The check evaluates the drawn direct patch, and reachability across switches, routes and external networks remains outside its scope.
+
+A new or imported network plan is saved with the project and its versions. To verify restoration, save a version, change a port’s access VLAN and undo or redo the change. Restore the saved version from **Projects and versions**, reopen **Network**, and verify the earlier assignments and network IDs.

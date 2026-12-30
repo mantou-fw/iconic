@@ -50,7 +50,7 @@ export function DrawingReview({ findings, format, onClose, onProceed, onJump, on
         return <section key={severity} className="mb-4">
           <h3 className="mb-2 font-medium">{t(title)} ({items.length})</h3>
           <ul className="space-y-2">{items.map((finding) => (
-            <li key={JSON.stringify([finding.kind, finding.id, finding.ruleId])} className="rounded-lg border border-[var(--hairline)] p-3 text-sm">
+            <li key={JSON.stringify([finding.kind, finding.id, finding.portId, finding.ruleId])} className="rounded-lg border border-[var(--hairline)] p-3 text-sm">
               <button className="font-medium underline" onClick={() => onJump(finding)}>{finding.label}</button>
               <code className="ml-2 text-xs text-muted-foreground">{finding.ruleId}</code>
               <p>{t(finding.message)}</p>

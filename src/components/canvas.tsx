@@ -1,3 +1,4 @@
+import { buildNetworkPlan } from "@/lib/network-plan";
 import { NetworkDrawingContext } from "./network-drawing-context";
 import { NetworkButton, NetworkView, type NetworkFocus } from "./network-view";
 import { buildSwitchSchedule, isNetworkSwitch, isPortOccupied, patchPort, replaceCable, validatePatch, type PatchError, type PortRef } from "@/lib/switch-schedule";
@@ -279,7 +280,8 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
   const rf = useReactFlow();
   const networkDrawing = useMemo(() => ({
     locatedPort, openPort: (at: PortRef) => setNetworkFocus(at),
-  }), [locatedPort]);
+    getNetworks: () => buildNetworkPlan(rf.getNodes(), rf.getEdges(), settings.networks).networks,
+  }), [locatedPort, rf, settings.networks]);
   const [review, setReview] = useState<"drawing" | "xlsx" | "html" | "pdf" | "png" | "svg" | null>(null);
   const [roomSelection, setRoomSelection] = useState<string>();
   const [libraryOpen, setLibraryOpen] = useState(false);
@@ -1104,19 +1106,23 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
   // Viewport changes are deliberately outside the inspection inputs.
   const [inspect] = useState(createInspector);
   const inspecting = review !== null;
-  const findings = useMemo(() => inspecting ? [...inspect(nodes, edges, roomItems), ...plan.warnings] : [],
-    [inspect, inspecting, nodes, edges, roomItems, plan]);
+  const findings = useMemo(() => inspecting ? [...inspect(nodes, edges, roomItems, settings.networks), ...plan.warnings] : [],
+    [inspect, inspecting, nodes, edges, roomItems, plan, settings.networks]);
   const exportFormat = (format: Exclude<typeof review, "drawing" | null>) => {
     if (format === "xlsx") onExportXlsx();
     else if (format === "html") onExportHtml();
     else onExportImage(format);
   };
   const requestExport = (format: Exclude<typeof review, "drawing" | null>) => {
-    if (plan.warnings.length || inspect(nodes, edges, roomItems).length) setReview(format);
+    if (plan.warnings.length || inspect(nodes, edges, roomItems, settings.networks).length) setReview(format);
     else exportFormat(format);
   };
   const jumpToFinding = (finding: DrawingFinding) => {
     setReview("drawing");
+    if (finding.portId) {
+      locateNetworkPort({ deviceId: finding.id, portId: finding.portId });
+      return;
+    }
     if (finding.kind === "room-item") {
       reloadTask.dismiss();
       exportTask.dismiss();
@@ -1302,8 +1308,11 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
         case "get_state":
           return snapshot();
 
-        case "get_switch_schedule":
-          return ok(cmd.type, { switches: buildSwitchSchedule(current, rf.getEdges()) });
+        case "get_switch_schedule": {
+          const edges = rf.getEdges();
+          const networkPlan = buildNetworkPlan(current, edges, settings.networks);
+          return ok(cmd.type, { switches: buildSwitchSchedule(current, edges, networkPlan), networkPlan });
+        }
 
         case "compare_versions":
           return compareStored(session, capture(), cmd.from, cmd.to).then(result => ok(cmd.type, result));
@@ -1610,9 +1619,9 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
   const [history] = useState(createDocumentHistory);
   const historyGroup = useRef<{ pointer?: symbol; typing?: symbol }>({});
   const snapshot: Snapshot = useMemo(() => ({
-    schematic: { nodes, edges, signals, grid: { snapToGrid: settings.snapToGrid, gridSize: settings.gridSize, laneGap: settings.laneGap, lineJumps: settings.lineJumps, sheet: settings.sheet } },
+    schematic: { nodes, edges, signals, grid: { snapToGrid: settings.snapToGrid, gridSize: settings.gridSize, laneGap: settings.laneGap, lineJumps: settings.lineJumps, sheet: settings.sheet, networks: settings.networks } },
     room: { room, items: roomItems },
-  }), [nodes, edges, signals, settings.snapToGrid, settings.gridSize, settings.laneGap, settings.lineJumps, settings.sheet, room, roomItems]);
+  }), [nodes, edges, signals, settings.snapToGrid, settings.gridSize, settings.laneGap, settings.lineJumps, settings.sheet, settings.networks, room, roomItems]);
 
   const editGroup = () => historyGroup.current.typing ?? historyGroup.current.pointer;
   useLayoutEffect(() => {
@@ -1966,7 +1975,8 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
         {networkPatchError && !networkFocus && <p role="alert" className="absolute right-4 top-16 z-20 max-w-xs rounded-md border border-border bg-background px-3 py-2 text-sm text-destructive shadow">
           {t(`network.${networkPatchError}`)}
         </p>}
-        {networkFocus && <NetworkView nodes={nodes} edges={edges} focus={networkFocus}
+        {networkFocus && <NetworkView nodes={nodes} edges={edges} focus={networkFocus} networks={settings.networks}
+          onChangeNetworks={update => setSettings(current => ({ ...current, networks: update(current.networks ?? []) }))}
           onClose={() => setNetworkFocus(undefined)} onLocate={locateNetworkPort} onPatch={applyNetworkPatch}
           onUnpatch={id => setEdges(current => current.filter(edge => edge.id !== id))}
           onAssignment={(at, assignment) => setNodes(current => current.map(node => node.id !== at.deviceId ? node : {

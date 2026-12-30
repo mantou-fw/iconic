@@ -2,10 +2,13 @@ import { ArrowUpRight, EthernetPort, Pencil, X } from "lucide-react";
 import { Fragment, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { Edge, Node } from "@xyflow/react";
 import type { DevicePort } from "./nodes/av-device-node";
+import { buildNetworkPlan, type NetworkDefinition, type NetworkPlan } from "@/lib/network-plan";
+import { NetworkPlanPanel } from "./network-plan-panel";
+import { NetworkAssignmentFields, readNetworkAssignment } from "./network-assignment-fields";
 import { useT } from "@/lib/i18n";
 import {
-  buildSwitchSchedule, isNetworkSwitch, networkModes, patchCandidates, portKey,
-  type NetworkMode, type PatchError, type PortRef, type SwitchRow,
+  buildSwitchSchedule, findPort, isNetworkSwitch, patchCandidates, portKey,
+  type PatchError, type PortRef, type SwitchRow,
 } from "@/lib/switch-schedule";
 
 export type NetworkFocus = { deviceId?: string; portId?: string; cableId?: string };
@@ -14,6 +17,8 @@ type Props = {
   nodes: Node[];
   edges: Edge[];
   focus: NetworkFocus;
+  networks?: NetworkDefinition[];
+  onChangeNetworks: (update: (current: NetworkDefinition[]) => NetworkDefinition[]) => void;
   onClose: () => void;
   onLocate: (port: PortRef, cableId?: string) => void;
   onPatch: (at: PortRef, to: PortRef, cableId?: string) => PatchError | undefined;
@@ -36,11 +41,12 @@ export function NetworkButton({ onOpen, disabled }: { onOpen: () => void; disabl
   );
 }
 
-function PortEditor({ row, at, nodes, edges, onPatch, onUnpatch, onAssignment, close }: Pick<Props, "nodes" | "edges" | "onPatch" | "onUnpatch" | "onAssignment"> & {
-  row: SwitchRow; at: PortRef; close: () => void;
+function PortEditor({ row, at, nodes, edges, networks, onPatch, onUnpatch, onAssignment, close }: Pick<Props, "nodes" | "edges" | "onPatch" | "onUnpatch" | "onAssignment"> & {
+  row: SwitchRow; at: PortRef; networks: NetworkPlan["networks"]; close: () => void;
 }) {
   const t = useT();
   const formId = useId();
+  const assignment = findPort(nodes.find(node => node.id === at.deviceId), at.portId)?.assignment;
   const [linkIndex, setLinkIndex] = useState(0);
   const [moveLocal, setMoveLocal] = useState(false);
   const [error, setError] = useState<PatchError>();
@@ -107,28 +113,11 @@ function PortEditor({ row, at, nodes, edges, onPatch, onUnpatch, onAssignment, c
       </form>
       <form className="grid content-start gap-3 min-[900px]:border-l min-[900px]:pl-4" onSubmit={event => {
         event.preventDefault();
-        const fields = new FormData(event.currentTarget);
-        const mode = fields.get("mode") as NetworkMode | "";
-        const vlan = String(fields.get("vlan") ?? "");
-        onAssignment(at, { mode: mode || undefined, vlan: vlan ? Number(vlan) : undefined, address: String(fields.get("address") ?? "").trim() || undefined });
+        onAssignment(at, readNetworkAssignment(event.currentTarget, assignment));
         close();
       }}>
         <h3 className="font-medium">{t("network.assignment")}</h3>
-        <div className="grid gap-2 min-[560px]:grid-cols-2">
-          <label className="grid gap-1 text-xs text-muted-foreground">
-            <span id={formId + "-mode"}>{t("network.mode")}</span>
-            <select aria-labelledby={formId + "-mode"} name="mode" className={control} defaultValue={row.mode ?? ""}>
-              <option value="">{t("network.unassigned")}</option>
-              {networkModes.map(mode => <option value={mode} key={mode}>{t(`network.${mode}`)}</option>)}
-            </select>
-          </label>
-          <label className="grid gap-1 text-xs text-muted-foreground">VLAN
-            <input name="vlan" type="number" min="1" max="4094" className={control} defaultValue={row.vlan ?? ""} />
-          </label>
-        </div>
-        <label className="grid gap-1 text-xs text-muted-foreground">{t("Project IP address")}
-          <input name="address" className={control} defaultValue={row.address ?? ""} />
-        </label>
+        <NetworkAssignmentFields assignment={assignment} networks={networks} />
         <div><button type="submit" className={action}>{t("Apply")}</button></div>
       </form>
     </div>
@@ -140,7 +129,11 @@ export function NetworkView(props: Props) {
   const t = useT();
   const dialog = useRef<HTMLDialogElement>(null);
   const highlight = useRef<HTMLTableRowElement>(null);
-  const schedule = useMemo(() => buildSwitchSchedule(nodes, edges), [nodes, edges]);
+  const plan = useMemo(() => buildNetworkPlan(nodes, edges, props.networks), [nodes, edges, props.networks]);
+  const schedule = useMemo(() => buildSwitchSchedule(nodes, edges, plan), [nodes, edges, plan]);
+  const byNode = useMemo(() => new Map(nodes.map(node => [node.id, node])), [nodes]);
+  const interfaceFocus = !schedule.some(device => device.deviceId === focus.deviceId)
+    && focus.deviceId && focus.portId ? { deviceId: focus.deviceId, portId: focus.portId } : undefined;
   const [editing, setEditing] = useState<string>();
   const [showSwitches, setShowSwitches] = useState(false);
   const focusedDevice = schedule.find(device => device.deviceId === focus.deviceId && device.ports.length)
@@ -151,7 +144,8 @@ export function NetworkView(props: Props) {
   useEffect(() => {
     const panel = dialog.current;
     panel?.showModal();
-    highlight.current?.scrollIntoView({ block: "nearest" });
+    const active = highlight.current ?? panel?.querySelector("[data-network-focus]");
+    active?.scrollIntoView({ block: "nearest" });
     return () => panel?.close();
   }, []);
 
@@ -181,6 +175,9 @@ export function NetworkView(props: Props) {
             </label>
           ))}
         </fieldset>}
+        <NetworkPlanPanel plan={plan} focus={interfaceFocus} onChangeNetworks={props.onChangeNetworks}
+          onAssignment={props.onAssignment} onLocate={onLocate}
+          getAssignment={at => findPort(byNode.get(at.deviceId), at.portId)?.assignment} />
         {!schedule.length && <p className="text-sm text-muted-foreground">{t("network.empty")}</p>}
         {schedule.map(device => (
           <section key={device.deviceId} className="space-y-2">
@@ -223,9 +220,10 @@ export function NetworkView(props: Props) {
                             <td className="whitespace-nowrap px-3 py-3 tabular-nums">{row.speedMbps == null ? t("Unknown") : `${row.speedMbps} Mbps`}</td>
                             <td className="px-3 py-3">{t(row.mode ? `network.${row.mode}` : "network.unassigned")}</td>
                             <td className="px-3 py-3">
-                              {row.address && <div className="font-mono">{row.address}</div>}
+                              {row.addressMode === "dhcp" ? <div>{t("networkPlan.dhcp")}</div> : row.address && <div className="font-mono">{row.address}</div>}
                               {row.vlan != null && <div>VLAN {row.vlan}</div>}
-                              {!row.address && row.vlan == null && "—"}
+                              {row.mode === "trunk" && row.trunkVlans.length > 0 && <div>{t("networkPlan.trunkVlans")} {row.trunkVlans.join(", ")}</div>}
+                              {!row.address && row.addressMode !== "dhcp" && row.vlan == null && !row.trunkVlans.length && "—"}
                             </td>
                             <td className="px-3 py-2">
                               <div className="flex gap-1">
@@ -239,7 +237,7 @@ export function NetworkView(props: Props) {
                             </td>
                           </tr>
                           {editing === key && <tr className="border-t border-border bg-muted/40"><td colSpan={8} className="p-3">
-                            <PortEditor key={JSON.stringify(row)} {...props} row={row} at={at} close={() => setEditing(undefined)} />
+                            <PortEditor key={JSON.stringify(row)} {...props} networks={plan.networks} row={row} at={at} close={() => setEditing(undefined)} />
                           </td></tr>}
                         </Fragment>
                       );

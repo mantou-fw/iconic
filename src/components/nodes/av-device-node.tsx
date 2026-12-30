@@ -1,6 +1,6 @@
 import { useContext } from "react";
 import { NetworkDrawingContext } from "../network-drawing-context";
-import type { NetworkMode } from "@/lib/switch-schedule";
+import type { InterfaceAssignment } from "@/lib/network-plan";
 import { useUpdateNodeInternals } from "@xyflow/react";
 import { portLayout, portSide, stripHeight } from "@/lib/port-layout";
 import { PortSettings } from "./port-settings";
@@ -37,7 +37,7 @@ export type DevicePort = {
     speedMbps?: number;
     power?: { role: "source" | "sink"; watts?: number };
   };
-  assignment?: { address?: string; vlan?: number; mode?: NetworkMode };
+  assignment?: InterfaceAssignment;
 };
 
 export type AVDeviceData = {

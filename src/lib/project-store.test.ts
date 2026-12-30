@@ -112,6 +112,29 @@ describe('real Couchbase Lite project storage', () => {
     expect((await session.restore(original.id, restored)).settings.sheet).toBeUndefined();
   });
 
+  test('keeps network definitions and port assignments through save, reopen and version restore', async () => {
+    const session = await create(await setup());
+    const original = (await session.versions())[0]!;
+    const project = blankProject();
+    project.settings.networks = [{ id: 'audio', name: 'Audio', cidr: '192.0.2.0/24', vlan: 10 }];
+    project.nodes.push({ id: 'dsp', type: 'database', position: { x: 1, y: 1 }, data: { ports: [
+      { id: 'lan-a', label: 'Audio', dir: 'both', signal: 'network', assignment: { networkId: 'audio', addressMode: 'static', address: '192.0.2.4' } },
+      { id: 'lan-b', label: 'Control', dir: 'both', signal: 'network', assignment: { addressMode: 'dhcp' } },
+    ] } });
+    await session.checkpoint(project, 'First network plan');
+    const version = (await session.versions())[0]!;
+    const revised = structuredClone(project);
+    revised.settings.networks![0]!.vlan = 20;
+    await session.save(revised);
+    await session.close();
+    const reopened = await ProjectSession.open(session.entry); sessions.push(reopened);
+    expect((await reopened.read()).settings.networks).toEqual(revised.settings.networks);
+    const restored = await reopened.restore(version.id, revised);
+    expect(restored.settings.networks).toEqual(project.settings.networks);
+    expect(restored.nodes).toEqual(project.nodes);
+    expect((await reopened.restore(original.id, restored)).settings.networks).toBeUndefined();
+  });
+
   test('serializes autosaves, captures input immediately and rejects stale sessions', async () => {
     const session = await create(await setup());
     const stale = await ProjectSession.open(session.entry); sessions.push(stale);

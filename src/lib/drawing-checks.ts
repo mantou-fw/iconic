@@ -2,10 +2,12 @@ import type { Edge, Node } from "@xyflow/react";
 import type { AVDeviceData } from "@/components/nodes/av-device-node";
 import { deviceIdentities, deviceLinkNeedsReview, tagKey, type DeviceLink } from "./device-identity";
 import type { RoomItem } from "./room";
+import { buildNetworkPlan, type NetworkDefinition } from "./network-plan";
 
 export type DrawingFinding = {
   kind: "node" | "edge" | "room-item";
   id: string;
+  portId?: string;
   label: string;
   severity: "error" | "warning" | "info";
   message: string;
@@ -25,7 +27,7 @@ function counts(values: string[]) {
   return result;
 }
 
-export function checkDrawing(nodes: Node[], edges: Edge[], roomItems: RoomItem[]): DrawingFinding[] {
+export function checkDrawing(nodes: Node[], edges: Edge[], roomItems: RoomItem[], networks?: NetworkDefinition[]): DrawingFinding[] {
   const findings: DrawingFinding[] = [];
   const byId = new Map(nodes.map((node) => [node.id, node]));
   const devices = deviceIdentities(nodes);
@@ -86,6 +88,17 @@ export function checkDrawing(nodes: Node[], edges: Edge[], roomItems: RoomItem[]
       findings.push({
         ...object, severity: explanation ? "info" : "warning", ruleId: "cable.signal", message: "Endpoint signal classes differ.", remedy: "Check the ports or document the converter below.",
         details: [out.signal, input.signal], canExplain: true, explanation,
+      });
+    }
+  }
+  for (const row of buildNetworkPlan(nodes, edges, networks).interfaces) {
+    const planned = row.networkId || row.mode || row.addressMode || row.vlan != null;
+    for (const issue of row.issues) {
+      if (issue === "unknownTopology" && !planned) continue;
+      findings.push({
+        kind: "node", id: row.deviceId, portId: row.portId, label: `${row.deviceLabel} · ${row.portLabel}`,
+        severity: issue === "unknownNetwork" || issue === "unknownTopology" ? "warning" : "error",
+        ruleId: `network.${issue}`, message: `networkPlan.issue.${issue}`, remedy: "networkPlan.reviewRemedy",
       });
     }
   }
