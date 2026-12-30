@@ -1,3 +1,6 @@
+import { NetworkDrawingContext } from "./network-drawing-context";
+import { NetworkButton, NetworkView, type NetworkFocus } from "./network-view";
+import { buildSwitchSchedule, isNetworkSwitch, isPortOccupied, patchPort, replaceCable, validatePatch, type PatchError, type PortRef } from "@/lib/switch-schedule";
 import { orientConnection } from "@/lib/port-connection";
 import { compareStored } from "@/lib/version-diff";
 import { SheetFrame, SheetPanel } from "./sheet-panel";
@@ -23,6 +26,7 @@ import {
   type Edge,
   type Connection,
   type OnConnect,
+  type OnReconnect,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 
@@ -214,6 +218,7 @@ function decorateEdge(edge: Edge, nodes: Node[], signals: SignalDef[]): Edge {
     ...edge,
     type,
     data,
+    reconnectable: type === "arrow" ? false : undefined,
     style: { stroke: color, strokeWidth: 2 },
     ...(type === "arrow"
       ? arrowMarkers(data.direction, color)
@@ -253,6 +258,9 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
   const [room, setRoom] = useState<RoomSpec>(DEFAULT_ROOM);
   const [roomItems, setRoomItems] = useState<RoomItem[]>([]);
   const [showRoom, setShowRoom] = useState(false);
+  const [networkFocus, setNetworkFocus] = useState<NetworkFocus>();
+  const [locatedPort, setLocatedPort] = useState<PortRef>();
+  const [networkPatchError, setNetworkPatchError] = useState<PatchError>();
   const [reviewLinks, setReviewLinks] = useState(false);
   const [exportState, setExportState] = useState<ExportTaskState>(null);
   const [exportTask] = useState(() => createExportTask(setExportState));
@@ -266,6 +274,9 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
   const { theme, resolved, setTheme } = useTheme();
 
   const rf = useReactFlow();
+  const networkDrawing = useMemo(() => ({
+    locatedPort, openPort: (at: PortRef) => setNetworkFocus(at),
+  }), [locatedPort]);
   const [review, setReview] = useState<"drawing" | "xlsx" | "html" | "pdf" | "png" | "svg" | null>(null);
   const [roomSelection, setRoomSelection] = useState<string>();
   const [libraryOpen, setLibraryOpen] = useState(false);
@@ -759,18 +770,53 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
 
   /* ------------------------------------------------------------ wiring */
 
-  const onConnect: OnConnect = useCallback(
-    (raw: Connection) => {
-      const connection = orientConnection(raw, rf.getNode);
-      if (!connection) return;
-      setEdges((eds) =>
-        addEdge(connection, eds).map((e) =>
-          decorateEdge(e, rf.getNodes(), signals),
-        ),
-      );
-    },
-    [setEdges, rf, signals],
-  );
+  const onConnect: OnConnect = (raw) => {
+    const { connection, error } = validatePatch(raw, rf.getNode, rf.getEdges());
+    setNetworkPatchError(error);
+    if (!connection) return;
+    const edge = decorateEdge({ ...connection, id: nextId() }, rf.getNodes(), signals);
+    setEdges(current => addEdge(edge, current));
+  };
+
+  const applyRepatch = (old: Edge, connection: Connection) => {
+    setEdges(current => {
+      const next = replaceCable(current, old, connection);
+      return next === current ? current : next.map(edge => edge.id === old.id
+        ? decorateEdge(edge, rf.getNodes(), signals) : edge);
+    });
+  };
+
+  const onReconnect: OnReconnect = (old, raw) => {
+    const { connection, error } = validatePatch(raw, rf.getNode, rf.getEdges(), old);
+    setNetworkPatchError(error);
+    if (connection) applyRepatch(old, connection);
+  };
+
+  const applyNetworkPatch = (at: PortRef, to: PortRef, cableId?: string) => {
+    const current = rf.getEdges();
+    const { connection, error } = patchPort(at, to, cableId, rf.getNode, current);
+    if (!connection) return error;
+    const old = current.find(edge => edge.id === cableId);
+    if (old) applyRepatch(old, connection);
+    else onConnect(connection);
+  };
+
+  const locateNetworkPort = (at: PortRef, cableId?: string) => {
+    setNetworkFocus(undefined);
+    setLocatedPort(at);
+    changeTool("select");
+    setNodes(current => current.map(node => node.id === at.deviceId
+      ? { ...node, selected: true } : node.selected ? { ...node, selected: false } : node));
+    setEdges(current => current.map(edge => edge.id === cableId
+      ? { ...edge, selected: true } : edge.selected ? { ...edge, selected: false } : edge));
+    void rf.fitView({ nodes: [{ id: at.deviceId }], maxZoom: 1.25, duration: 250 });
+  };
+
+  useEffect(() => {
+    if (!networkPatchError) return;
+    const timer = setTimeout(() => setNetworkPatchError(undefined), 4500);
+    return () => clearTimeout(timer);
+  }, [networkPatchError]);
 
   /**
    * Port signals drive edge colour and ports can be deleted, so re-derive the
@@ -1099,6 +1145,7 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
       if (node?.type !== "database") throw new Error("Device not found.");
       const existing = normalizeDeviceData(node.data);
       const next = instantiateDevice(content.device, existing.tag, nextId, existing.ports);
+      next.networkSwitch = existing.networkSwitch ?? next.networkSwitch;
       const valid = new Map(next.ports.map(port => [port.id, port.dir]));
       if (rf.getEdges().some(edge => (edge.source === target && !["out", "both"].includes(valid.get(edge.sourceHandle ?? "") ?? ""))
         || (edge.target === target && !["in", "both"].includes(valid.get(edge.targetHandle ?? "") ?? "")))) {
@@ -1147,7 +1194,7 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
         message,
       });
 
-      if (!loaded || ((blocked || reviewLinks) && !['compare_versions', 'get_state', 'get_room', 'get_project_context', 'get_project_object'].includes(cmd.type))) {
+      if (!loaded || ((blocked || reviewLinks) && !['compare_versions', 'get_switch_schedule', 'get_state', 'get_room', 'get_project_context', 'get_project_object'].includes(cmd.type))) {
         return fail(cmd.type, 'Project is loading or its version manager is open. Retry after it closes.');
       }
       const current = rf.getNodes();
@@ -1235,6 +1282,9 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
       switch (cmd.type) {
         case "get_state":
           return snapshot();
+
+        case "get_switch_schedule":
+          return ok(cmd.type, { switches: buildSwitchSchedule(current, rf.getEdges()) });
 
         case "compare_versions":
           return compareStored(session, capture(), cmd.from, cmd.to).then(result => ok(cmd.type, result));
@@ -1462,11 +1512,13 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
           const from = requireDevice(cmd.from);
           const to = requireDevice(cmd.to);
 
+          const existing = rf.getEdges();
           const pick = (node: Node, dir: "in" | "out", want?: string) => {
             const ports = (dataOf(node).ports ?? []).filter(
               (p) => p.dir === dir || p.dir === "both",
             );
-            if (!want) return ports[0];
+            if (!want) return ports.find(port => !(isNetworkSwitch(node) || port.signal === "network")
+              || !isPortOccupied(existing, { deviceId: node.id, portId: port.id }));
             const exact = ports.find((port) => port.id === want);
             if (exact) return exact;
             const matches = ports.filter((port) => tagKey(port.label) === tagKey(want));
@@ -1480,15 +1532,18 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
           if (!targetPort)
             return fail("connect", `"${cmd.to}" has no matching input`);
 
+          const raw = { source: from.id, target: to.id, sourceHandle: sourcePort.id, targetHandle: targetPort.id };
+          const same = existing.find(edge => edge.type !== "arrow" && (
+            (edge.source === raw.source && edge.target === raw.target && edge.sourceHandle === raw.sourceHandle && edge.targetHandle === raw.targetHandle)
+            || (edge.source === raw.target && edge.target === raw.source && edge.sourceHandle === raw.targetHandle && edge.targetHandle === raw.sourceHandle)));
+          const { connection, error } = validatePatch(raw, rf.getNode, existing);
+          // An exact network patch retry can reuse its existing cable.
+          if (error === "busyPort" && same && (cmd.label === undefined || same.data?.label === cmd.label)) {
+            return ok("connect", { from: cmd.from, to: cmd.to });
+          }
+          if (!connection) return fail("connect", t(`network.${error}`));
           const edge = decorateEdge(
-            {
-              id: `ai-${nextId()}`,
-              source: from.id,
-              target: to.id,
-              sourceHandle: sourcePort.id,
-              targetHandle: targetPort.id,
-              data: { label: cmd.label ?? "" },
-            },
+            { ...connection, id: `ai-${nextId()}`, data: { label: cmd.label ?? "" } },
             current,
             signals,
           );
@@ -1873,6 +1928,22 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
           onThemeChange={setTheme}
           aiStatus={aiStatus}
         />
+        {!showRoom && !networkFocus && <NetworkButton disabled={!loaded} onOpen={() => {
+          const device = nodes.find(node => node.selected && node.type === "database");
+          const cable = edges.find(edge => edge.selected && edge.type === "labeled");
+          setNetworkFocus({ deviceId: device?.id, cableId: cable?.id });
+        }} />}
+        {networkPatchError && !networkFocus && <p role="alert" className="absolute right-4 top-16 z-20 max-w-xs rounded-md border border-border bg-background px-3 py-2 text-sm text-destructive shadow">
+          {t(`network.${networkPatchError}`)}
+        </p>}
+        {networkFocus && <NetworkView nodes={nodes} edges={edges} focus={networkFocus}
+          onClose={() => setNetworkFocus(undefined)} onLocate={locateNetworkPort} onPatch={applyNetworkPatch}
+          onUnpatch={id => setEdges(current => current.filter(edge => edge.id !== id))}
+          onAssignment={(at, assignment) => setNodes(current => current.map(node => node.id !== at.deviceId ? node : {
+            ...node, data: { ...node.data, ports: (node.data as AVDeviceData).ports.map(port => port.id === at.portId
+              ? { ...port, assignment } : port) },
+          }))}
+          onSwitch={(id, networkSwitch) => rf.updateNodeData(id, { networkSwitch })} />}
         {libraryOpen && <ReusableLibraryDialog devices={identities} onClose={() => setLibraryOpen(false)}
           captureDevice={captureLibraryDevice}
           captureRoom={() => ({ kind: "room", room: structuredClone(room), items: structuredClone(roomItems) })}
@@ -1957,6 +2028,7 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
         >
+          <NetworkDrawingContext.Provider value={networkDrawing}>
           <RoutesContext.Provider value={routed}>
           <ObstaclesContext.Provider value={obstacles}>
             <SignalsContext.Provider value={signals}>
@@ -1975,6 +2047,8 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
                 connectionMode={ConnectionMode.Loose}
                 isValidConnection={link => !!orientConnection(link, rf.getNode)}
                 onConnect={onConnect}
+                onReconnect={onReconnect}
+                edgesReconnectable={isSelect}
                 onPaneClick={onPaneClick}
                 onNodeDragStop={onNodeDragStop}
                 nodeTypes={nodeTypes}
@@ -1987,9 +2061,9 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
                 zoomOnDoubleClick={isSelect}
                 // Shift adds to the selection. Dragging the pane already box-selects
                 // via selectionOnDrag, so Shift is deliberately not bound to that too.
-                multiSelectionKeyCode={showRoom ? null : "Shift"}
-                selectionKeyCode={showRoom ? null : "Shift"}
-                deleteKeyCode={showRoom ? null : ["Backspace", "Delete"]}
+                multiSelectionKeyCode={showRoom || networkFocus ? null : "Shift"}
+                selectionKeyCode={showRoom || networkFocus ? null : "Shift"}
+                deleteKeyCode={showRoom || networkFocus ? null : ["Backspace", "Delete"]}
                 snapToGrid={settings.snapToGrid}
                 snapGrid={[settings.gridSize, settings.gridSize]}
                 connectionRadius={24}
@@ -2042,6 +2116,7 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
             </SignalsContext.Provider>
           </ObstaclesContext.Provider>
           </RoutesContext.Provider>
+          </NetworkDrawingContext.Provider>
 
           {/* Live pen stroke, drawn in screen space above the graph. */}
           {preview.length > 1 && (

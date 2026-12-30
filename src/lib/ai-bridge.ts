@@ -22,6 +22,7 @@ export type AICommand =
   | { type: "get_state" }
   | { type: "compare_versions"; from?: string; to?: string }
   | { type: "get_project_context" }
+  | { type: "get_switch_schedule" }
   | { type: "get_project_object"; kind: ProjectObjectKind; id: string }
   | { type: "clear" }
   | {

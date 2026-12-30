@@ -1,3 +1,6 @@
+import { useContext } from "react";
+import { NetworkDrawingContext } from "../network-drawing-context";
+import type { NetworkMode } from "@/lib/switch-schedule";
 import { useUpdateNodeInternals } from "@xyflow/react";
 import { portLayout, portSide, stripHeight } from "@/lib/port-layout";
 import { PortSettings } from "./port-settings";
@@ -33,7 +36,7 @@ export type DevicePort = {
     speedMbps?: number;
     power?: { role: "source" | "sink"; watts?: number };
   };
-  assignment?: { address?: string; vlan?: number };
+  assignment?: { address?: string; vlan?: number; mode?: NetworkMode };
 };
 
 export type AVDeviceData = {
@@ -42,6 +45,7 @@ export type AVDeviceData = {
   rackUnits?: number;
   /** Drawing reference designator, e.g. "DSP-01". */
   tag: string;
+  networkSwitch?: boolean;
   name: string;
   manufacturer: string;
   model: string;
@@ -169,12 +173,15 @@ function PortRow({
   const color = signalColor(signals, port.signal);
   const side = portSide(port);
   const isIn = side === "left";
+  const { locatedPort } = useContext(NetworkDrawingContext);
+  const located = locatedPort?.deviceId === nodeId && locatedPort.portId === port.id;
+  const locateClass = located ? "!outline-2 !outline-offset-2 !outline-primary" : undefined;
   const [editing, setEditing] = useState(false);
 
   if (side === "top" || side === "bottom") {
     return <div className="relative flex min-w-0 flex-1 items-center justify-center">
       <Handle type={port.dir === "in" ? "target" : "source"} position={side === "top" ? Position.Top : Position.Bottom}
-        id={port.id} style={{ background: color, width: 9, height: 9 }} />
+        id={port.id} className={locateClass} style={{ background: color, width: 9, height: 9 }} />
       <button className="nodrag nopan max-h-14 truncate font-mono text-[10px] [writing-mode:vertical-rl] hover:underline"
         title={port.label + " · " + port.connector} onClick={() => setEditing(true)}>{port.label || "…"}</button>
       {editing && <PortSettings port={port} nodeId={nodeId} save={onChange} close={() => setEditing(false)} remove={onRemove} />}
@@ -230,6 +237,7 @@ function PortRow({
         type={port.dir === "in" ? "target" : "source"}
         position={isIn ? Position.Left : Position.Right}
         id={port.id}
+        className={locateClass}
         style={{
           background: color,
           border: "1.5px solid #fff",

@@ -95,6 +95,12 @@ the server changes the scope. An old scope or expired ID cannot submit edits.
 If the outcome is still unclear at that point, inspect the drawing before
 creating a new execution.
 
+### Switch schedules
+
+Call the read-only `get_switch_schedule` tool with no arguments. It returns `{ switches: [...] }` from the same live schematic that powers **Network**. Each switch and port has stable IDs. Each port includes its direction, declared speed in Mbps, project mode, address, VLAN, and status (`spare`, `patched`, or `conflict`). Unknown speed and unset assignments are `null`. Every link includes the stable cable ID, optional drawing label and peer endpoint IDs when present. Existing ports with more than one cable retain all their links so clients can show the conflict.
+
+The schedule exposes no write commands. New network connections through `connect_devices` reject occupied physical ports. An exact repeat with the same endpoint IDs and cable label returns success for the existing patch. Pass explicit stable endpoint IDs to retry a command reliably.
+
 ### Version comparison
 
 Call `compare_versions` without parameters for retained IDs. Pass `from` to compare with the working drawing or both `from` and `to` for two retained versions. This read-only tool reports changed fields by stable ID. Image content is omitted. In Projects and versions, preview the baseline and select **Compare with** to inspect the same changes.

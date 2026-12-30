@@ -65,7 +65,8 @@ test('real stdio server advertises project reads, non-destructive room defaults,
   clients.push(client);
   await client.connect(new StdioClientTransport({ command: process.execPath, args: [fileURLToPath(new URL('../mcp/server.mjs', import.meta.url))] }));
   const { tools } = await client.listTools();
-  expect(tools.map(tool => tool.name)).toEqual(expect.arrayContaining(['get_project_context', 'get_project_object', 'list_devices', 'get_room']));
+  expect(tools.map(tool => tool.name)).toEqual(expect.arrayContaining(['get_project_context', 'get_project_object', 'get_switch_schedule', 'list_devices', 'get_room']));
+  expect(tools.find(tool => tool.name === 'get_switch_schedule').annotations.readOnlyHint).toBe(true);
   const room = tools.find(tool => tool.name === 'build_room');
   expect(room.inputSchema.properties.clearFirst.default).toBe(false);
   expect(room.inputSchema.properties.items.items.properties.size).toBeDefined();
@@ -84,6 +85,7 @@ test('project reads preserve exact IDs across stdio and return the canvas result
     res.setHeader('Content-Type', 'application/json');
     const detail = command.type === 'get_project_context'
       ? { version: 1, nodes: [], cables: [], room: { items: [] } }
+      : command.type === 'get_switch_schedule' ? { switches: [{ deviceId: 'SW', ports: [{ portId: 'P1', status: 'spare' }] }] }
       : { version: 1, kind: command.kind, id: command.id, found: false, object: null };
     res.end(JSON.stringify({ type: 'ack', ok: true, detail }));
   });
@@ -100,9 +102,11 @@ test('project reads preserve exact IDs across stdio and return the canvas result
     expect(JSON.parse(summary.content[0].text)).toMatchObject({ version: 1, nodes: [] });
     const missing = await client.callTool({ name: 'get_project_object', arguments: { kind: 'node', id: ' exact ID ' } });
     expect(JSON.parse(missing.content[0].text)).toMatchObject({ id: ' exact ID ', found: false, object: null });
+    const network = await client.callTool({ name: 'get_switch_schedule', arguments: {} });
+    expect(JSON.parse(network.content[0].text)).toEqual({ switches: [{ deviceId: 'SW', ports: [{ portId: 'P1', status: 'spare' }] }] });
     await client.callTool({ name: 'compare_versions', arguments: { from: 'a', to: 'b' } });
     expect(commands.pop()).toEqual({ type: 'compare_versions', from: 'a', to: 'b' });
-    expect(commands).toEqual([{ type: 'get_project_context' }, { type: 'get_project_object', kind: 'node', id: ' exact ID ' }]);
+    expect(commands).toEqual([{ type: 'get_project_context' }, { type: 'get_project_object', kind: 'node', id: ' exact ID ' }, { type: 'get_switch_schedule' }]);
   } finally { await new Promise(resolve => server.close(resolve)); }
 });
 

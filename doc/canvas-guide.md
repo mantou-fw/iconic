@@ -260,6 +260,14 @@ Toggle Line jumps in the legend editor. A horizontal arch and a gap in the verti
 
 Cable IDs align on free straight runs. Vertical labels rotate for reading and very short runs use a dashed leader. Click the label to edit it horizontally.
 
+### Network switch schedule
+
+Open **Network** from the schematic. The schedule shows every physical port on each switch, including spare ports and legacy ports with multiple cables. Existing drawings with network ports on devices named as switches or tagged `SW` / `SW-…` appear automatically. Use **Manage switches** to change which devices appear. Port speed is the declared capability in Port settings. Unknown capabilities stay unknown. Mode, IP address and VLAN are project assignments.
+
+Select a cable on the drawing or open **View in Network** from a switch port’s settings to find its row. **Locate in drawing** selects the cable when the row has one connection and highlights the physical jack. To patch a spare port, edit its row and select a peer. To move an existing cable, choose which endpoint to move, then select a compatible free port. You can also select the cable in the drawing and drag an endpoint to a free jack. The cable retains its ID and label. Use **Unpatch** to remove a cable.
+
+To verify, connect two bidirectional switch ports and leave another port spare. Open **Network** and confirm both connected rows show the same cable ID and the spare row has no peer. Move one end of the cable to the spare, confirm the same ID moved, then undo once with Ctrl+Z or ⌘Z. Verify both rows return to their previous states. Attempt to drag another network cable to the occupied jack and confirm the original cable stays in place.
+
 ### Drawing sheet
 
 Open **Drawing sheet** from the file menu. Choose A0–A4 or custom paper,
