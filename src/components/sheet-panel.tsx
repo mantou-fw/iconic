@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useReactFlow, ViewportPortal } from "@xyflow/react";
 import {
   defaultSheet,
@@ -7,20 +7,29 @@ import {
   overflows,
   paperSize,
   sheetSchema,
+  sidebarBounds,
   sizes,
   type Bounds,
   type Sheet,
 } from "@/lib/sheet";
 import { imageExportFeature } from "@/lib/feature-imports";
 import { useT } from "@/lib/i18n";
+import { SheetSidebarEditor } from "./sheet-sidebar-editor";
+import { newSidebar, type SidebarContent } from "@/lib/sheet-sidebar";
+import { layoutSidebar } from "@/lib/sheet-sidebar-layout";
+import { titleBlockSchema } from "@/lib/title-block-data";
+import type { ProjectSession } from "@/lib/project-store";
+import type { ProjectFile } from "@/lib/project";
 
 export function SheetFrame({ sheet }: { sheet: Sheet }) {
+  const t = useT();
   const f = frame(sheet);
+  const bounds = sidebarBounds(sheet);
+  const sidebar = useMemo(() => layoutSidebar(sheet, t), [sheet, t]);
   const stroke = Math.max(0.5, sheet.units * 0.3);
   return (
     <ViewportPortal>
       <div
-        aria-hidden
         className="pointer-events-none absolute"
         style={{
           left: f.x,
@@ -37,17 +46,19 @@ export function SheetFrame({ sheet }: { sheet: Sheet }) {
             inset: f.margin,
             border: sheet.border ? stroke + "px solid currentColor" : undefined,
           }}
-        >
-          {sheet.sidebar > 0 && (
-            <div
-              className="absolute inset-y-0 right-0"
-              style={{
-                width: sheet.sidebar * sheet.units,
-                borderLeft: stroke + "px solid currentColor",
-              }}
-            />
-          )}
-        </div>
+          aria-hidden
+        />
+        {bounds && <div
+          className="absolute"
+          style={{
+            left: bounds.x - f.x,
+            top: bounds.y - f.y,
+            width: bounds.width,
+            height: bounds.height,
+            borderLeft: sidebar ? undefined : stroke + "px solid currentColor",
+          }}
+          dangerouslySetInnerHTML={sidebar ? { __html: sidebar.svg } : undefined}
+        />}
       </div>
     </ViewportPortal>
   );
@@ -59,12 +70,16 @@ export function SheetPanel({
   apply,
   close,
   preview,
+  session,
+  capture,
 }: {
   initial?: Sheet;
   bounds: Bounds;
   apply: (s?: Sheet) => void;
   close: () => void;
   preview: (s?: Sheet) => void;
+  session: ProjectSession;
+  capture: () => ProjectFile;
 }) {
   const t = useT();
   const flow = useReactFlow();
@@ -73,20 +88,27 @@ export function SheetPanel({
   const [draft, set] = useState(
     () => initial ?? (empty ? defaultSheet : fitSheet(defaultSheet, bounds)),
   );
+  const [sidebarEnabled, setSidebarEnabled] = useState(!!initial?.sidebarContent);
+  const sheet = useMemo(() => sidebarEnabled ? draft : { ...draft, sidebarContent: undefined }, [draft, sidebarEnabled]);
   const [free, setFree] = useState(false);
   const [image, setImage] = useState("");
   const [error, setError] = useState("");
-  const valid = sheetSchema.safeParse(draft).success;
+  const valid = sheetSchema.safeParse(sheet).success;
   const overflow = !empty && valid && overflows(draft, bounds);
   const size = paperSize(draft);
+  const sidebar = useMemo(() => valid ? layoutSidebar(sheet, t) : undefined, [sheet, t, valid]);
+  const legacy = flow.getNodes().find((node) => node.type === "titleblock");
+  const legacyTitle = titleBlockSchema.partial().safeParse(legacy?.data);
+  const updateContent = (edit: (content: SidebarContent) => SidebarContent) =>
+    set((current) => current.sidebarContent ? { ...current, sidebarContent: edit(current.sidebarContent) } : current);
   useEffect(() => {
     dialog.current?.showModal();
   }, []);
   useEffect(() => {
-    preview(valid && !free ? draft : undefined);
+    preview(valid && !free ? sheet : undefined);
     setImage("");
     setError("");
-    if (!valid || free || overflow || !flow.getNodes().length) return;
+    if (!valid || free || overflow || (empty && !sheet.sidebarContent)) return;
     const controller = new AbortController();
     const signal = controller.signal;
     const timer = setTimeout(async () => {
@@ -96,7 +118,7 @@ export function SheetPanel({
           nodes: flow.getNodes(),
           format: "png",
           zoom: flow.getZoom(),
-          sheet: draft,
+          sheet,
           preview: true,
           signal,
         });
@@ -110,7 +132,7 @@ export function SheetPanel({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [draft, valid, free, overflow, preview, flow]);
+  }, [sheet, valid, free, overflow, preview, flow, empty]);
   const number = (
     key: "width" | "height" | "margin" | "sidebar",
     label: string,
@@ -194,6 +216,22 @@ export function SheetPanel({
                   />{" "}
                   {t("Drawing border")}
                 </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={sidebarEnabled}
+                    onChange={(e) => {
+                      const enabled = e.currentTarget.checked;
+                      setSidebarEnabled(enabled);
+                      if (enabled) set((current) => ({
+                        ...current,
+                        sidebar: current.sidebar || Math.min(65, Math.max(1, (size.width - current.margin * 2) * 0.35)),
+                        sidebarContent: current.sidebarContent ?? newSidebar(),
+                      }));
+                    }}
+                  />{" "}
+                  {t("sheetSidebar.enable")}
+                </label>
                 <button
                   className="rounded border p-2"
                   disabled={!valid || empty}
@@ -229,7 +267,7 @@ export function SheetPanel({
                     "Drawing exceeds the printable area. Fit the drawing before export.",
                   )}
                 </p>
-              ) : empty ? (
+              ) : empty && !sheet.sidebarContent ? (
                 <div
                   className="w-3/4 max-h-72 border bg-background"
                   style={{ aspectRatio: size.width / size.height }}
@@ -245,13 +283,35 @@ export function SheetPanel({
               )}
             </>
           )}
+          {!free && !!sidebar?.overflow.length && <p role="alert" className="rounded bg-red-500/10 p-2">
+            {t("sheetSidebar.overflow")} {sidebar.overflow.map((group) => t("sheetSidebar." + group)).join(", ")}
+          </p>}
         </div>
       </div>
+      {!free && sidebarEnabled && draft.sidebarContent && <SheetSidebarEditor
+        content={draft.sidebarContent} width={draft.sidebar} locked={draft.locked} update={updateContent}
+        applyTemplate={(sidebar, imported) => set((current) => {
+          const revisions = current.sidebarContent?.sections.find((section) => section.kind === "revisions");
+          return {
+            ...current,
+            sidebar: current.locked ? current.sidebar : sidebar,
+            sidebarContent: {
+              ...imported,
+              sections: imported.sections.map((section) =>
+                section.kind === "revisions" && revisions ? { ...section, rows: revisions.rows } : section),
+            },
+          };
+        })}
+        copyLegacy={legacyTitle.success ? () => updateContent((current) => ({
+          ...current, title: { ...current.title, ...legacyTitle.data },
+        })) : undefined}
+        session={session} capture={capture}
+      />}
       <footer className="mt-4 flex justify-end">
         <button
           className="rounded bg-primary px-4 py-2 text-primary-foreground disabled:opacity-40"
           disabled={!free && !valid}
-          onClick={() => apply(free ? undefined : draft)}
+          onClick={() => apply(free ? undefined : sheet)}
         >
           {t("Apply")}
         </button>

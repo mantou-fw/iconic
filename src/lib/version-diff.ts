@@ -1,3 +1,4 @@
+import { describeSheet, type Sheet } from './sheet';
 import type { ProjectFile } from './project';
 import type { ProjectSession } from './project-store';
 
@@ -34,6 +35,7 @@ function index(file: ProjectFile) {
 
 const layout = new Set(['position', 'parentId', 'width', 'height', 'midX', 'midY', 'order', 'side']);
 function display(key: string, value: unknown) {
+  if (key === 'sheet' && value && typeof value === 'object') return describeSheet(value as Sheet);
   if (key === 'src' && typeof value === 'string') return { imageBytesOmitted: true, length: value.length };
   return value;
 }
