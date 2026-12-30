@@ -1,5 +1,6 @@
 import type { Connection, Edge, Node } from "@xyflow/react";
 import type { AVDeviceData, DevicePort } from "@/components/nodes/av-device-node";
+import type { NetworkPlan } from "./network-plan";
 import { orientConnection } from "./port-connection";
 
 export const networkModes = ["access", "trunk", "routed"] as const;
@@ -31,7 +32,8 @@ function cableLabel(edge: Edge) {
   return typeof edge.data?.label === "string" && edge.data.label.trim() ? edge.data.label : null;
 }
 
-export function buildSwitchSchedule(nodes: Node[], edges: Edge[]) {
+export function buildSwitchSchedule(nodes: Node[], edges: Edge[], plan?: NetworkPlan) {
+  const interfaces = new Map(plan?.interfaces.map(item => [portKey(item), item]));
   const byId = new Map(nodes.map(node => [node.id, node]));
   const byPort = new Map<string, { edge: Edge; peer?: PortRef }[]>();
   for (const edge of edges) {
@@ -53,7 +55,9 @@ export function buildSwitchSchedule(nodes: Node[], edges: Edge[]) {
     return {
       deviceId: node.id, tag: d.tag ?? "", name: d.name ?? "",
       ports: (d.ports ?? []).map((port: DevicePort) => {
-        const links = (byPort.get(portKey({ deviceId: node.id, portId: port.id })) ?? []).map(({ edge, peer }) => {
+        const key = portKey({ deviceId: node.id, portId: port.id });
+        const planned = interfaces.get(key);
+        const links = (byPort.get(key) ?? []).map(({ edge, peer }) => {
           const peerNode = peer && byId.get(peer.deviceId);
           const peerPort = peer && findPort(peerNode, peer.portId);
           return {
@@ -68,7 +72,10 @@ export function buildSwitchSchedule(nodes: Node[], edges: Edge[]) {
           portId: port.id, label: port.label, connector: port.connector ?? "",
           direction: port.dir, signal: port.signal,
           speedMbps: port.capabilities?.speedMbps ?? null, mode: port.assignment?.mode ?? null,
-          address: port.assignment?.address ?? null, vlan: port.assignment?.vlan ?? null,
+          address: planned ? planned.address : port.assignment?.address ?? null,
+          vlan: planned?.vlan ?? port.assignment?.vlan ?? null,
+          networkId: port.assignment?.networkId ?? null, addressMode: planned?.addressMode ?? port.assignment?.addressMode ?? null,
+          trunkVlans: planned?.trunkVlans ?? port.assignment?.trunkVlans ?? [],
           status: links.length > 1 ? "conflict" as const : links.length ? "patched" as const : "spare" as const,
           links,
         };

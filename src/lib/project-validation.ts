@@ -5,6 +5,7 @@ import { datasheetReviewSchema, devicePowerSchema, provenanceSchema, roomDimensi
 
 import { t } from "./i18n";
 import { networkModes } from "./switch-schedule";
+import { addressModes } from "./network-plan";
 
 const id = z.string().refine((value) => value.trim().length > 0);
 const text = z.string();
@@ -13,6 +14,9 @@ const positive = number.positive();
 const position = z.looseObject({ x: number, y: number });
 const note = z.looseObject({ text, color: text.optional(), fontSize: positive.optional() });
 
+const vlan = z.number().int().min(1).max(4094);
+const network = z.looseObject({ id, name: id, cidr: text, gateway: text.optional(), owner: text.optional(), vlan: vlan.optional() });
+
 const port = z.looseObject({
   id, label: text, dir: z.enum(["in", "out", "both"]), libraryPortId: id.optional(),
   side: z.enum(["left", "right", "top", "bottom"]).optional(), order: number.int().nonnegative().optional(),
@@ -20,7 +24,10 @@ const port = z.looseObject({
     protocols: z.array(id).optional(), speedMbps: positive.optional(),
     power: z.object({ role: z.enum(["source", "sink"]), watts: number.nonnegative().optional() }).optional(),
   }).optional(),
-  assignment: z.object({ address: text.optional(), mode: z.enum(networkModes).optional(), vlan: z.number().int().min(1).max(4094).optional() }).optional(),
+  assignment: z.looseObject({
+    address: text.optional(), mode: z.enum(networkModes).optional(), vlan: vlan.optional(),
+    networkId: id.optional(), addressMode: z.enum(addressModes).optional(), trunkVlans: z.array(vlan).optional(),
+  }).optional(),
   connector: text.optional(), signal: id.optional(),
 });
 const device = z.looseObject({
@@ -66,6 +73,7 @@ const edge = z.looseObject({
 });
 const drawing = z.looseObject({ id, points: z.array(position).min(1), color: text, strokeWidth: positive });
 const settings = z.looseObject({
+  networks: z.array(network).optional(),
   id: z.literal("tools"), penColor: text, penWidth: positive, textColor: text,
   textSize: positive, memoColor: text, snapToGrid: z.boolean(), gridSize: positive, sheet: sheetSchema.optional(), lineJumps: z.boolean().optional(), laneGap: number.min(4).max(80).optional(),
 }).partial();
@@ -121,6 +129,7 @@ function validHandle(node: StoredNode, handle: string | null | undefined, output
 }
 
 export function validateGraph(project: ProjectShape) {
+  unique(project.settings?.networks ?? [], (value) => value.id, "settings.networks");
   unique(project.nodes, (value) => value.id, "nodes");
   unique(project.edges, (value) => value.id, "edges");
   unique(project.drawings ?? [], (value) => value.id, "drawings");

@@ -96,7 +96,7 @@ server.registerTool(
 server.registerTool(
   "get_switch_schedule",
   {
-    description: "Read the active drawing’s switch schedule: physical ports, patch peers and stable IDs, configured assignments, and declared port speeds. Spare and conflicting ports are included.",
+    description: "Read the active drawing’s switch schedule: physical ports, patch peers and stable IDs, configured assignments, and declared port speeds. Includes the network plan, IPv4 subnet and VLAN definitions, per-interface address selections, findings and next free addresses. Spare and conflicting ports are included.",
     inputSchema: {},
     annotations: { readOnlyHint: true },
   },
