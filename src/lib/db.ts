@@ -71,6 +71,7 @@ export interface ToolSettings {
   laneGap?: number;
   lineJumps?: boolean;
   sheet?: import("./sheet").Sheet;
+  drawingStyle?: import("./drawing-style").DrawingStyle;
 }
 
 export const DEFAULT_TOOL_SETTINGS: ToolSettings = {

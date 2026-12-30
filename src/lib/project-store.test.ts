@@ -9,6 +9,8 @@ import { readProject } from './project';
 import { parseProjectArchive } from './project-archive';
 import { defaultSheet } from './sheet';
 import { newSidebar } from './sheet-sidebar';
+import { defaultDrawingStyle } from './drawing-style';
+import { compareVersions } from './version-diff';
 
 Database.useIndexedDB(indexedDB, IDBKeyRange);
 const sessions: ProjectSession[] = [];
@@ -110,6 +112,35 @@ describe('real Couchbase Lite project storage', () => {
     expect(restored.settings.sheet).toEqual(project.settings.sheet);
     expect(restored.nodes[0]!.id).toBe('legacy-block');
     expect((await session.restore(original.id, restored)).settings.sheet).toBeUndefined();
+  });
+
+  test('restores project drawing style independently of the two stable endpoints and manual cable route', async () => {
+    const catalog = await setup();
+    const legacy = blankProject();
+    for (const [id, dir, x] of [['a', 'out', 20], ['b', 'in', 360]] as const) {
+      legacy.nodes.push({ id, type: 'database', position: { x, y: 30 }, data: {
+        tag: id.toUpperCase(), ports: [{ id: 'p1', label: 'LAN', dir }],
+      } });
+    }
+    legacy.edges.push({ id: 'net1', source: 'a', sourceHandle: 'p1',
+      target: 'b', targetHandle: 'p1', label: 'NET-1', midX: 320, midY: 65 });
+    const session = await catalog.create('Drawing style', legacy);
+    sessions.push(session);
+    const original = (await session.versions())[0]!;
+    const styled = structuredClone(legacy);
+    styled.settings.drawingStyle = { ...defaultDrawingStyle(), gridSize: 12, jumpMode: 'off', strokeWidth: 4 };
+    await session.checkpoint(styled, 'Configured style');
+    const checkpoint = (await session.versions())[0]!;
+    expect(await session.read()).toMatchObject({ settings: styled.settings, nodes: legacy.nodes, edges: legacy.edges });
+    expect(compareVersions(legacy, styled)).toMatchObject([{
+      kind: 'settings', fields: [{ key: 'drawingStyle', after: styled.settings.drawingStyle }],
+    }]);
+    const old = await session.restore(original.id, styled);
+    expect(old.settings.drawingStyle).toBeUndefined();
+    const restored = await session.restore(checkpoint.id, old);
+    expect(restored.settings.drawingStyle).toEqual(styled.settings.drawingStyle);
+    expect(restored.nodes).toEqual(legacy.nodes);
+    expect(restored.edges).toEqual(legacy.edges);
   });
 
   test('serializes autosaves, captures input immediately and rejects stale sessions', async () => {

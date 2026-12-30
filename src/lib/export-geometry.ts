@@ -3,6 +3,8 @@ import type { Point } from "./stroke";
 export type RenderedEdge = {
   path: string;
   bounds: { x: number; y: number; width: number; height: number };
+  strokeWidth?: number;
+  junctions?: (Point & { radius: number })[];
   label?: Point & { angle?: number; width?: number; leader?: Point };
 };
 
@@ -26,7 +28,11 @@ export function readRenderedEdges(viewport: HTMLElement | null) {
     const path = element?.getAttribute("d");
     if (!id || !element || !path) continue;
     const { x, y, width, height } = element.getBBox();
-    edges.set(id, { path, bounds: { x, y, width, height }, label: labels.get(id) });
+    const strokeWidth = Number(element.style.strokeWidth) || undefined;
+    const junctions = Array.from(group.querySelectorAll<SVGCircleElement>("[data-cable-junction]"), circle => ({
+      x: circle.cx.baseVal.value, y: circle.cy.baseVal.value, radius: circle.r.baseVal.value,
+    }));
+    edges.set(id, { path, bounds: { x, y, width, height }, label: labels.get(id), strokeWidth, junctions });
   }
   return edges;
 }

@@ -111,6 +111,14 @@ Choose **iconic → Projects and versions** to create or switch projects. Each p
 
 The first launch copies the previous IndexedDB drawing into **Recovered drawing** while retaining the original database. Opening a JSON file creates a separate project. JSON exports remain compatible; version history stays in the local database. Storage belongs to the current browser/Electron profile and origin. No cloud sync is configured. The official JavaScript SDK uses IndexedDB and is distributed under the Couchbase license, retained in built distributions at `licenses/couchbase-lite.txt`. See [storage details](doc/project-storage.md).
 
+## Drawing style
+
+Open **Schematic menu → Drawing style** to set project-wide cable routing and label preferences. The legend also opens these controls. Measurements use canvas pixels at 100% zoom. Grid spacing sets the visible grid, the toolbar's node snapping interval when enabled, and the interval for dragging cable bends. Move a cable bend directly to keep that axis at your chosen coordinate.
+
+Valid draft changes preview on the canvas. Use **Apply** to save them with the project, **Cancel** to discard them, or **Reset to defaults** to preview the defaults before applying. Use Ctrl+Z or Command+Z to undo an applied style, and Shift with the same shortcut to redo it. A project version stores the style along with the drawing. Older files retain their existing appearance until a style is applied.
+
+Arc bridges indicate crossings between separate cables. A filled dot marks a port explicitly shared by multiple cable records. To verify crossings manually, connect six distinct switch bottom ports to six left-side receiver ports, stacking the receivers vertically to the right of the switch. The fan-out has 15 arcs with jumps on and none with jumps off. Toggle the appearance and reload or restore a saved version to check the style across themes and sessions.
+
 ## Development
 
 Requires Node.js 22.20+ and npm. Use Node.js and npm throughout.

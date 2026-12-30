@@ -84,10 +84,11 @@ import {
   makeZoneData,
   ZONE_COLORS,
 } from "@/components/nodes/zone-node";
-import { placeLabels } from "@/lib/cable-labels";
-import { lineJumps } from "@/lib/jumps";
-import { assignLanes, measuredRuns } from "@/lib/lanes";
-import { RoutesContext, ObstaclesContext, type Rect } from "@/lib/obstacles";
+import { measuredRuns } from "@/lib/lanes";
+import { planDrawingRoutes } from "@/lib/drawing-routes";
+import { resolveDrawingStyle, type DrawingStyle } from "@/lib/drawing-style";
+import { DrawingStylePanel } from "./drawing-style-panel";
+import { RoutesContext, DrawingStyleContext, ObstaclesContext, type Rect } from "@/lib/obstacles";
 import { DeviceLinkReview, type PendingLink } from "@/components/device-link-review";
 import { DeviceIdentityContext } from "@/components/device-identity-context";
 import { allocateTag, deviceIdentities, displayDeviceTag, deviceLinkNeedsReview, matchDevice, migrateDeviceLink, tagKey } from "@/lib/device-identity";
@@ -254,6 +255,12 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
   const [tool, setTool] = useState<Tool>("select");
   const [sheetBounds, setSheetBounds] = useState<Bounds>();
   const [draftSheet, setDraftSheet] = useState<Sheet>();
+  const [drawingStyleOpen, setDrawingStyleOpen] = useState(false);
+  const [draftDrawingStyle, setDraftDrawingStyle] = useState<DrawingStyle>();
+  const closeDrawingStyle = () => {
+    setDraftDrawingStyle(undefined);
+    setDrawingStyleOpen(false);
+  };
   const [settings, setSettings] = useState<ToolSettings>(DEFAULT_TOOL_SETTINGS);
   const [signals, setSignals] = useState<SignalDef[]>(DEFAULT_SIGNALS);
   const [loaded, setLoaded] = useState(false);
@@ -1089,17 +1096,12 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
   // Subscribe to measured handle positions, independently of the viewport transform.
   const measured = useStore(state => Array.from(state.nodeLookup.values()),
     (a, b) => a.length === b.length && a.every((n, i) => n === b[i]));
-  const plan = useMemo(() => assignLanes(measuredRuns(edges, measured), obstacles, settings.laneGap),
-    [edges, measured, obstacles, settings.laneGap]);
-
-  const routed = useMemo(() => {
-    const jumps = lineJumps(plan.routes, settings.lineJumps);
-    const routes = new Map([...plan.routes].map(([id, route]) => [id, { ...route, cuts: jumps.get(id) }]));
-    const labels = new Map(edges.map(e => [e.id, String(e.data?.label ?? "")]));
-    const placements = placeLabels(routes, labels, obstacles);
-    for (const [id, placement] of placements) routes.get(id)!.placement = placement;
-    return routes;
-  }, [plan, settings.lineJumps, edges, obstacles]);
+  const savedStyle = useMemo(() => resolveDrawingStyle(settings, resolved === "autocad"), [settings, resolved]);
+  const style = draftDrawingStyle ?? savedStyle;
+  const styledGrid = draftDrawingStyle || settings.drawingStyle ? style.gridSize : undefined;
+  const edgeStyle = useMemo(() => ({ style, grid: styledGrid ?? 8 }), [style, styledGrid]);
+  const runs = useMemo(() => measuredRuns(edges, measured), [edges, measured]);
+  const plan = useMemo(() => planDrawingRoutes(runs, obstacles, style), [runs, obstacles, style]);
 
   // Viewport changes are deliberately outside the inspection inputs.
   const [inspect] = useState(createInspector);
@@ -1308,7 +1310,7 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
         case "compare_versions":
           return compareStored(session, capture(), cmd.from, cmd.to).then(result => ok(cmd.type, result));
         case "get_project_context":
-          return ok(cmd.type, readProjectContext({ nodes: current, edges: rf.getEdges(), room, roomItems, sheet: settings.sheet }));
+          return ok(cmd.type, readProjectContext({ nodes: current, edges: rf.getEdges(), room, roomItems, sheet: settings.sheet, drawingStyle: settings.drawingStyle }));
 
         case "get_project_object":
           return ok(cmd.type, readProjectObject({ nodes: current, edges: rf.getEdges(), room, roomItems }, cmd.kind, cmd.id));
@@ -1610,9 +1612,9 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
   const [history] = useState(createDocumentHistory);
   const historyGroup = useRef<{ pointer?: symbol; typing?: symbol }>({});
   const snapshot: Snapshot = useMemo(() => ({
-    schematic: { nodes, edges, signals, grid: { snapToGrid: settings.snapToGrid, gridSize: settings.gridSize, laneGap: settings.laneGap, lineJumps: settings.lineJumps, sheet: settings.sheet } },
+    schematic: { nodes, edges, signals, grid: { snapToGrid: settings.snapToGrid, gridSize: settings.gridSize, laneGap: settings.laneGap, lineJumps: settings.lineJumps, sheet: settings.sheet, drawingStyle: settings.drawingStyle } },
     room: { room, items: roomItems },
-  }), [nodes, edges, signals, settings.snapToGrid, settings.gridSize, settings.laneGap, settings.lineJumps, settings.sheet, room, roomItems]);
+  }), [nodes, edges, signals, settings.snapToGrid, settings.gridSize, settings.laneGap, settings.lineJumps, settings.sheet, settings.drawingStyle, room, roomItems]);
 
   const editGroup = () => historyGroup.current.typing ?? historyGroup.current.pointer;
   useLayoutEffect(() => {
@@ -1940,7 +1942,13 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
             setSheetBounds(undefined);
             if (sheet) void rf.fitBounds(frame(sheet), { padding: 0.08 });
           }} />}
+        {drawingStyleOpen && <DrawingStylePanel initial={savedStyle} cad={resolved === "autocad"}
+          onPreview={setDraftDrawingStyle} onClose={closeDrawingStyle} onApply={drawingStyle => {
+            setSettings(current => ({ ...current, drawingStyle }));
+            closeDrawingStyle();
+          }} />}
         <FileMenu
+          onDrawingStyle={() => setDrawingStyleOpen(true)}
           onSheet={() => void openSheet()}
           onProjects={onProjects}
           onReview={() => setReview("drawing")}
@@ -2061,7 +2069,8 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
           onPointerCancel={onPointerUp}
         >
           <NetworkDrawingContext.Provider value={networkDrawing}>
-          <RoutesContext.Provider value={routed}>
+          <DrawingStyleContext.Provider value={edgeStyle}>
+          <RoutesContext.Provider value={plan.routes}>
           <ObstaclesContext.Provider value={obstacles}>
             <SignalsContext.Provider value={signals}>
               <ReactFlow
@@ -2093,11 +2102,11 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
                 zoomOnDoubleClick={isSelect}
                 // Shift adds to the selection. Dragging the pane already box-selects
                 // via selectionOnDrag, so Shift is deliberately not bound to that too.
-                multiSelectionKeyCode={showRoom || networkFocus || datasheetOpen ? null : "Shift"}
-                selectionKeyCode={showRoom || networkFocus || datasheetOpen ? null : "Shift"}
-                deleteKeyCode={showRoom || networkFocus || datasheetOpen ? null : ["Backspace", "Delete"]}
+                multiSelectionKeyCode={showRoom || networkFocus || datasheetOpen || drawingStyleOpen ? null : "Shift"}
+                selectionKeyCode={showRoom || networkFocus || datasheetOpen || drawingStyleOpen ? null : "Shift"}
+                deleteKeyCode={showRoom || networkFocus || datasheetOpen || drawingStyleOpen ? null : ["Backspace", "Delete"]}
                 snapToGrid={settings.snapToGrid}
-                snapGrid={[settings.gridSize, settings.gridSize]}
+                snapGrid={[styledGrid ?? settings.gridSize, styledGrid ?? settings.gridSize]}
                 connectionRadius={24}
                 proOptions={{ hideAttribution: true }}
                 fitView={!initial.viewport}
@@ -2110,8 +2119,8 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
                       ? BackgroundVariant.Lines
                       : BackgroundVariant.Dots
                   }
-                  gap={resolved === "autocad" ? 32 : 16}
-                  size={1}
+                  gap={styledGrid ?? (resolved === "autocad" ? 32 : 16)}
+                  size={styledGrid !== undefined ? Math.min(1, styledGrid / 4) : 1}
                   color="var(--dots)"
                 />
                 <Controls showInteractive={false} />
@@ -2131,16 +2140,9 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
                 <Panel position="bottom-left" className="pointer-events-none">
                   <div className="pointer-events-auto ml-12">
                     <LegendPanel signals={signals} onChange={setSignals}>
-                      <label className="flex items-center justify-between text-xs">
-                        {t("Cable spacing")} · {settings.laneGap ?? 18}
-                        <input type="range" min={4} max={80} value={settings.laneGap ?? 18}
-                          onChange={e => setSettings({ ...settings, laneGap: e.target.valueAsNumber })} />
-                      </label>
-                      <label className="my-2 flex items-center gap-2 text-xs">
-                        <input type="checkbox" checked={settings.lineJumps ?? true}
-                          onChange={e => setSettings({ ...settings, lineJumps: e.target.checked })} />
-                        {t("Line jumps")}
-                      </label>
+                      <button className="my-2 text-xs underline" onClick={() => setDrawingStyleOpen(true)}>
+                        {t("drawingStyle.title")}
+                      </button>
                     </LegendPanel>
                   </div>
                 </Panel>
@@ -2148,6 +2150,7 @@ function CanvasInner({ session, initial, blocked, onProjects, onImport, onReady,
             </SignalsContext.Provider>
           </ObstaclesContext.Provider>
           </RoutesContext.Provider>
+          </DrawingStyleContext.Provider>
           </NetworkDrawingContext.Provider>
 
           {/* Live pen stroke, drawn in screen space above the graph. */}

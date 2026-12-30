@@ -3,6 +3,7 @@ import { createContext, useContext } from "react";
 import type { Route } from "./lanes";
 import type { Side } from "./routing";
 import type { Point } from "./stroke";
+import { defaultDrawingStyle } from "./drawing-style";
 
 export type Rect = { id?: string; x: number; y: number; w: number; h: number };
 type Endpoint = { id?: string; side: Side };
@@ -14,17 +15,16 @@ type Endpoint = { id?: string; side: Side };
  */
 export const RoutesContext = createContext(new Map<string, Route>());
 export const useRoutes = () => useContext(RoutesContext);
+export const DrawingStyleContext = createContext({ style: defaultDrawingStyle(), grid: 8 });
 export const ObstaclesContext = createContext<Rect[]>([]);
 export const useObstacles = () => useContext(ObstaclesContext);
 
 /** Keeps cables from grazing a block's border. */
-const CLEARANCE = 10;
-
-const grow = (r: Rect): Rect => ({
-  x: r.x - CLEARANCE,
-  y: r.y - CLEARANCE,
-  w: r.w + CLEARANCE * 2,
-  h: r.h + CLEARANCE * 2,
+const grow = (r: Rect, clearance: number): Rect => ({
+  x: r.x - clearance,
+  y: r.y - clearance,
+  w: r.w + clearance * 2,
+  h: r.h + clearance * 2,
 });
 
 /** Does an axis-aligned segment pass through the rectangle? */
@@ -53,11 +53,11 @@ function exits(a: Point, b: Point, rect: Rect, side: Side) {
  * Only the first and last segments may use their own endpoint clearance.
  * A search candidate can stop at the current best score, since ties keep the existing route.
  */
-export function crossings(points: Point[], obstacles: Rect[], source?: Endpoint, target?: Endpoint, limit = Infinity): number {
+export function crossings(points: Point[], obstacles: Rect[], source?: Endpoint, target?: Endpoint, limit = Infinity, padding = 10): number {
   let count = 0;
   const last = points.length - 2;
   for (const rect of obstacles) {
-    const clearance = grow(rect);
+    const clearance = grow(rect, padding);
     for (let i = 0; i <= last; i++) {
       const a = points[i]!;
       const b = points[i + 1]!;
