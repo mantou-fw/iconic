@@ -1,5 +1,6 @@
 import { useContext } from "react";
 import { NetworkDrawingContext } from "../network-drawing-context";
+import type { PoeBudgetOverride, PoePortOverride } from "@/lib/poe-overrides";
 import type { NetworkMode } from "@/lib/switch-schedule";
 import { useUpdateNodeInternals } from "@xyflow/react";
 import { portLayout, portSide, stripHeight } from "@/lib/port-layout";
@@ -37,6 +38,7 @@ export type DevicePort = {
     speedMbps?: number;
     power?: { role: "source" | "sink"; watts?: number };
   };
+  poeOverride?: PoePortOverride;
   assignment?: { address?: string; vlan?: number; mode?: NetworkMode };
 };
 
@@ -45,6 +47,7 @@ export type AVDeviceData = {
   dimensions?: ProductImport['dimensions'];
   rackUnits?: number;
   powerCapabilities?: DevicePower;
+  poeBudgetOverride?: PoeBudgetOverride;
   datasheetReview?: DatasheetReview;
   /** Drawing reference designator, e.g. "DSP-01". */
   tag: string;

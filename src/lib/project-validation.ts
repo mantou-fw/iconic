@@ -4,6 +4,7 @@ import { z } from "zod";
 import { datasheetReviewSchema, devicePowerSchema, provenanceSchema, roomDimensionsSchema, roomItemSchema } from "../../shared/ai-imports.mjs";
 
 import { t } from "./i18n";
+import { poeBudgetOverrideSchema, poePortOverrideSchema } from "./poe-overrides";
 import { networkModes } from "./switch-schedule";
 
 const id = z.string().refine((value) => value.trim().length > 0);
@@ -21,6 +22,7 @@ const port = z.looseObject({
     power: z.object({ role: z.enum(["source", "sink"]), watts: number.nonnegative().optional() }).optional(),
   }).optional(),
   assignment: z.object({ address: text.optional(), mode: z.enum(networkModes).optional(), vlan: z.number().int().min(1).max(4094).optional() }).optional(),
+  poeOverride: poePortOverrideSchema.optional(),
   connector: text.optional(), signal: id.optional(),
 });
 const device = z.looseObject({
@@ -30,6 +32,7 @@ const device = z.looseObject({
   fields: z.array(z.looseObject({ id: id.optional(), name: text.optional(), type: text.optional() })).optional(),
   dimensions: z.looseObject({ w: positive, h: positive, d: positive }).partial().optional(),
   rackUnits: positive.optional(), provenance: provenanceSchema.optional(),
+  poeBudgetOverride: poeBudgetOverrideSchema.optional(),
   powerCapabilities: devicePowerSchema.optional(), datasheetReview: datasheetReviewSchema.optional(),
 });
 const linkStatus = z.enum(["needs-review", "unlinked"]).optional();

@@ -104,6 +104,16 @@ server.registerTool(
 );
 
 server.registerTool(
+  "calculate_poe",
+  {
+    description: "Read the live switch and per-port PoE budgets, demand, remaining watts, evidence, unknown loads and overloads. Null remaining watts means available headroom is unresolved.",
+    inputSchema: {},
+    annotations: { readOnlyHint: true },
+  },
+  async () => text((await call({ type: "calculate_poe" })).detail),
+);
+
+server.registerTool(
   "compare_versions",
   {
     description: "List retained version IDs with no arguments. Compare from against the working drawing, or pass from and to IDs. Read only.",

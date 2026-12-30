@@ -2,6 +2,8 @@ import { ArrowUpRight, EthernetPort, Pencil, X } from "lucide-react";
 import { Fragment, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { Edge, Node } from "@xyflow/react";
 import type { DevicePort } from "./nodes/av-device-node";
+import { PoePanel } from "./poe-panel";
+import type { PoeOverrideEdit } from "@/lib/poe-overrides";
 import { useT } from "@/lib/i18n";
 import {
   buildSwitchSchedule, isNetworkSwitch, networkModes, patchCandidates, portKey,
@@ -19,6 +21,7 @@ type Props = {
   onPatch: (at: PortRef, to: PortRef, cableId?: string) => PatchError | undefined;
   onUnpatch: (id: string) => void;
   onAssignment: (at: PortRef, assignment: DevicePort["assignment"]) => void;
+  onPoeOverride: (edit: PoeOverrideEdit) => void;
   onSwitch: (id: string, value: boolean) => void;
 };
 
@@ -166,6 +169,9 @@ export function NetworkView(props: Props) {
       <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b border-border bg-background px-5 py-3">
         <EthernetPort size={19} aria-hidden="true" className="text-primary" />
         <h2 id="network-title" className="mr-auto text-base font-semibold">{t("network.title")}</h2>
+        <button type="button" className={action} onClick={() => dialog.current?.querySelector("#network-poe")?.scrollIntoView()}>
+          {t("poe.title")}
+        </button>
         <button type="button" className={action} onClick={() => setShowSwitches(value => !value)} aria-expanded={showSwitches}>
           {t("network.manage")}
         </button>
@@ -249,6 +255,7 @@ export function NetworkView(props: Props) {
               </div>}
           </section>
         ))}
+        <PoePanel nodes={nodes} edges={edges} onEdit={props.onPoeOverride} />
       </div>
     </dialog>
   );
