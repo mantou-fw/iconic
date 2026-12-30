@@ -72,6 +72,7 @@ export interface ToolSettings {
   lineJumps?: boolean;
   sheet?: import("./sheet").Sheet;
   networks?: import("./network-plan").NetworkDefinition[];
+  drawingStyle?: import("./drawing-style").DrawingStyle;
 }
 
 export const DEFAULT_TOOL_SETTINGS: ToolSettings = {

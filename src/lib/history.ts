@@ -8,7 +8,7 @@ export type SchematicSnapshot = {
   nodes: Node[];
   edges: Edge[];
   signals: SignalDef[];
-  grid: Pick<ToolSettings, "snapToGrid" | "gridSize" | "laneGap" | "lineJumps" | "sheet" | "networks">;
+  grid: Pick<ToolSettings, "snapToGrid" | "gridSize" | "laneGap" | "lineJumps" | "sheet" | "networks" | "drawingStyle">;
 };
 
 export type RoomSnapshot = { room: RoomSpec; items: RoomItem[] };

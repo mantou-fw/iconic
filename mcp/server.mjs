@@ -126,7 +126,7 @@ server.registerTool(
 server.registerTool(
   "get_project_context",
   {
-    description: "Read the active project's schematic, freehand drawings, cable endpoints and room. Image payloads are omitted. This tool does not modify the project.",
+    description: "Read the active project's schematic, freehand drawings, cable endpoints, saved drawing style and room. Image payloads are omitted. This tool does not modify the project.",
     inputSchema: {},
   },
   async () => text((await call({ type: "get_project_context" })).detail),

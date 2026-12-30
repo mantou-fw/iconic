@@ -1,21 +1,30 @@
 import { segments, type Route } from "./lanes";
 
-export type Cut = { at: number; radius: number; arc: boolean };
+import type { DrawingStyle } from "./drawing-style";
+
+export type Cut = { at: number; radius: number; arc: boolean; flipped?: boolean };
 export type Cuts = Map<number, Cut[]>;
 
 /** The underlying stroke is interrupted geometrically, so no background paint
  * or z-order assumption is needed, even in a transparent SVG export. */
-export function lineJumps(routes: ReadonlyMap<string, Route>, enabled = true, radius = 5) {
+export function lineJumps(
+  routes: ReadonlyMap<string, Route>,
+  enabled = true,
+  radius = 5,
+  orientation: DrawingStyle["jumpOrientation"] = "up",
+) {
   const result = new Map<string, Cuts>();
   if (!enabled || radius <= 0) return result;
   const spans = [...routes].flatMap(([id, route]) =>
     segments(route.points).map(s => ({ ...s, id })));
   type Span = typeof spans[number];
+  const horizontalArc = orientation === "up" || orientation === "down";
+  const flipped = orientation === "down" || orientation === "left";
   const vertical = spans.filter(s => !s.horizontal).sort((a,b) => a.at - b.at);
   function mark(span: Span, at: number, size: number) {
     const map = result.get(span.id) ?? new Map<number, Cut[]>();
     const list = map.get(span.i) ?? [];
-    const cut = list.find(c => c.at === at) ?? { at, radius: size, arc: span.horizontal };
+    const cut = list.find(c => c.at === at) ?? { at, radius: size, arc: span.horizontal === horizontalArc, flipped };
     if (!list.includes(cut)) list.push(cut);
     cut.radius = Math.min(size, cut.radius);
     map.set(span.i, list);
@@ -30,8 +39,11 @@ export function lineJumps(routes: ReadonlyMap<string, Route>, enabled = true, ra
     for (const v of vertical) {
       if (v.at >= h.hi) break;
       if (v.at <= h.lo || v.id === h.id || h.at <= v.lo || h.at >= v.hi) continue;
-      const size = Math.min(radius, (v.at-h.lo)*0.45, (h.hi-v.at)*0.45, (h.at-v.lo)*0.4, (v.hi-h.at)*0.4);
-      pairs.push([mark(h, v.at, size), mark(v, h.at, size + Math.min(2, size * 0.4))]);
+      const arc = horizontalArc ? h : v;
+      const gap = horizontalArc ? v : h;
+      const size = Math.min(radius, (gap.at - arc.lo) * 0.45, (arc.hi - gap.at) * 0.45,
+        (arc.at - gap.lo) * 0.4, (gap.hi - arc.at) * 0.4);
+      pairs.push([mark(arc, gap.at, size), mark(gap, arc.at, size + Math.min(2, size * 0.4))]);
     }
   }
   for (const map of result.values()) for (const list of map.values()) {

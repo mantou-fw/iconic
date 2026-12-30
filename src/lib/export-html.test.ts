@@ -291,3 +291,17 @@ test("keeps persisted drawing objects and rendered routes, labels, and arrow dir
   expect(path).toContain('marker-start="url(#arrow-generic)" marker-end="url(#arrow-generic)"');
   expect(path).toContain('id="schematic" viewBox="-60 -781 ');
 });
+
+test("carries styled stroke, arc, callout and genuine junction geometry into the local viewer", () => {
+  const html = build({ renderedEdges: new Map([["e1", {
+    path: "M 120 30 L 146 30 A 6 6 0 0 1 158 30 L 600 30",
+    bounds: { x: 120, y: 24, width: 480, height: 6 },
+    label: { x: 350, y: 60, width: 60, leader: { x: 350, y: 30 } },
+    strokeWidth: 3.5,
+    junctions: [{ x: 130, y: 30, radius: 4.5 }],
+  }]]) });
+  expect(html).toContain('stroke-width="3.5"');
+  expect(html).toContain('A 6 6 0 0 1 158 30');
+  expect(html).toContain('<line x1="350" y1="30" x2="350" y2="60"');
+  expect(html).toContain('<circle cx="130" cy="30" r="4.5" fill="var(--fg)"');
+});

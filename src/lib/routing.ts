@@ -7,7 +7,7 @@ export type Side = "left" | "right" | "top" | "bottom";
 
 /** Cable bends snap to this grid so parallel runs stay square. */
 export const SNAP = 8;
-export const snap = (v: number) => Math.round(v / SNAP) * SNAP;
+export const snap = (v: number, grid = SNAP) => Math.round(v / grid) * grid;
 
 const STUB = 18;
 
@@ -65,9 +65,11 @@ export function orthogonalRoute(
   midY?: number,
   /** Lane offset applied to the auto mid-point so fan-outs don't overlap. */
   lane = 0,
+  clearance = 10,
 ) {
-  const sStub = shift(source, sourceSide, STUB);
-  const tStub = shift(target, targetSide, STUB);
+  const stub = Math.max(STUB, clearance + 2);
+  const sStub = shift(source, sourceSide, stub);
+  const tStub = shift(target, targetSide, stub);
 
   // A perpendicular pair can use one elbow when both ports face the
   // intersection. A midpoint detour adds two redundant turns per cable.
@@ -76,7 +78,7 @@ export function orthogonalRoute(
   const elbow = verticalStart ? { x: sStub.x, y: tStub.y } : { x: tStub.x, y: sStub.y };
   const faces = (p: Point, side: Side) =>
     (elbow.x - p.x) * (side === "left" ? -1 : side === "right" ? 1 : 0)
-    + (elbow.y - p.y) * (side === "top" ? -1 : side === "bottom" ? 1 : 0) >= STUB;
+    + (elbow.y - p.y) * (side === "top" ? -1 : side === "bottom" ? 1 : 0) >= stub;
   const direct = !lane && midX === undefined && midY === undefined && verticalStart !== verticalEnd
     && faces(source, sourceSide) && faces(target, targetSide);
   const autoX = direct ? elbow.x : (sStub.x + tStub.x) / 2 + lane * LANE_GAP;
@@ -125,14 +127,16 @@ export function avoidObstacles(
   lockedY?: number,
   lane = 0,
   endpoints?: { sourceId?: string; targetId?: string },
+  clearance = 10,
 ) {
-  const base = orthogonalRoute(source, target, sourceSide, targetSide, lockedX, lockedY, lane);
-  if (obstacles.length === 0 || (lockedX !== undefined && lockedY !== undefined)) return base;
+  const fixed = lockedX !== undefined && lockedY !== undefined;
+  const base = orthogonalRoute(source, target, sourceSide, targetSide, lockedX, lockedY, lane, fixed ? undefined : clearance);
+  if (obstacles.length === 0 || fixed) return base;
 
   const start = { id: endpoints?.sourceId, side: sourceSide };
   const end = { id: endpoints?.targetId, side: targetSide };
   let best = base;
-  let bestScore = crossings(base.points, obstacles, start, end);
+  let bestScore = crossings(base.points, obstacles, start, end, Infinity, clearance);
   if (bestScore === 0) return base;
 
   const STEP = 12;
@@ -150,8 +154,9 @@ export function avoidObstacles(
           base.mx + dir * i * STEP,
           lockedY,
           0,
+          clearance,
         );
-        const score = crossings(candidate.points, obstacles, start, end, bestScore);
+        const score = crossings(candidate.points, obstacles, start, end, bestScore, clearance);
         if (score < bestScore) {
           best = candidate;
           bestScore = score;
@@ -173,8 +178,9 @@ export function avoidObstacles(
           lockedX ?? best.mx,
           base.my + dir * i * STEP,
           0,
+          clearance,
         );
-        const score = crossings(candidate.points, obstacles, start, end, bestScore);
+        const score = crossings(candidate.points, obstacles, start, end, bestScore, clearance);
         if (score < bestScore) {
           best = candidate;
           bestScore = score;
@@ -196,20 +202,21 @@ export function roundedPath(points: Point[], radius = 8, cuts?: Cuts): string {
     const list = cuts?.get(index);
     if (!list?.length) return;
     const a = points[index]!, b = points[index+1]!;
+    const horizontal = a.y === b.y;
+    const coordinates = (at: number) => horizontal ? at + " " + a.y : a.x + " " + at;
     const forward = b.x > a.x || b.y > a.y;
     for (const cut of forward ? list : [...list].reverse()) {
       const r = cut.radius, step = forward ? r : -r;
-      if (cut.arc) {
-        d += ` L ${cut.at-step} ${a.y} A ${r} ${r} 0 0 ${forward ? 1 : 0} ${cut.at+step} ${a.y}`;
-      } else {
-        d += ` L ${a.x} ${cut.at-step} M ${a.x} ${cut.at+step}`;
-      }
+      const before = coordinates(cut.at - step), after = coordinates(cut.at + step);
+      const sweep = Number(forward !== !!cut.flipped);
+      d += cut.arc ? ` L ${before} A ${r} ${r} 0 0 ${sweep} ${after}` : ` L ${before} M ${after}`;
     }
   }
   function space(index: number, point: Point) {
     const list = cuts?.get(index);
     if (!list?.length) return Infinity;
-    return Math.min(...list.map(c => Math.abs((c.arc ? point.x : point.y) - c.at) - c.radius));
+    const horizontal = points[index]!.y === points[index + 1]!.y;
+    return Math.min(...list.map(c => Math.abs((horizontal ? point.x : point.y) - c.at) - c.radius));
   }
   for (let i = 1; i < points.length - 1; i++) {
     bridge(i - 1);

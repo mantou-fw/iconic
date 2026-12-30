@@ -416,11 +416,14 @@ function cableSvg(edge: Edge, ctx: Ctx) {
   const leader = geometry.label?.leader;
   const w = angle ? 16 : labelWidth, h = angle ? labelWidth : 16;
   const path = esc(geometry.path);
+  const junctions = geometry.junctions?.map(({ x, y, radius }) =>
+    `<circle cx="${x}" cy="${y}" r="${radius}" fill="var(--fg)" stroke="var(--bg)" stroke-width="1.5" pointer-events="none"/>`).join("") ?? "";
   return {
     bounds: geometry.bounds,
     labelBounds: label ? { x: labelX - w / 2, y: labelY - h / 2, width: w, height: h } : undefined,
     svg: `<g class="cable" data-id="${esc(edge.id)}" data-signal="${esc(signal)}">
-  <path d="${path}" fill="none" stroke="${color}" stroke-width="2" ${markerAttributes}/>
+  <path d="${path}" fill="none" stroke="${color}" stroke-width="${geometry.strokeWidth ?? 2}" style="--cable-stroke:${geometry.strokeWidth ?? 2}" ${markerAttributes}/>
+  ${junctions}
   <path d="${path}" fill="none" stroke="transparent" stroke-width="14" class="hit"/>
   ${label
     ? `${leader ? `<line x1="${leader.x}" y1="${leader.y}" x2="${labelX}" y2="${labelY}" stroke="${color}" stroke-dasharray="3 2"/>` : ""}
@@ -758,7 +761,7 @@ export function buildViewerHtml({
   .freetext{font-family:inherit}
   .cable .hit{cursor:pointer}
   .cable.dim{opacity:.12}
-  .cable.hi path:first-child{stroke-width:3.5}
+  .cable.hi path:first-child{stroke-width:calc(var(--cable-stroke, 2) + 1.5)}
   .chip{fill:var(--chip);stroke:var(--line)}
   .cable-text{font:9px ui-monospace,SFMono-Regular,Menlo,monospace;fill:var(--fg)}
 

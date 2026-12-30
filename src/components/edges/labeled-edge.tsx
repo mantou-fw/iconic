@@ -1,5 +1,5 @@
 import { useT } from "@/lib/i18n";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   BaseEdge,
   EdgeLabelRenderer,
@@ -14,8 +14,7 @@ import {
   snap,
   type Side,
 } from "@/lib/routing";
-import { useRoutes, useObstacles } from "@/lib/obstacles";
-import { useResolvedTheme } from "@/lib/theme";
+import { DrawingStyleContext, useRoutes, useObstacles } from "@/lib/obstacles";
 import type { Point } from "@/lib/stroke";
 
 export type LabeledEdgeData = {
@@ -57,8 +56,8 @@ export function LabeledEdge({
   const color = (style as React.CSSProperties | undefined)?.stroke ?? "#64748b";
 
   const obstacles = useObstacles();
-  // CAD polylines mitre; the app's default look softens them.
-  const corner = useResolvedTheme() === "autocad" ? 0 : 8;
+  const { style: drawingStyle, grid } = useContext(DrawingStyleContext);
+  const { cornerRadius: corner, clearance, strokeWidth } = drawingStyle;
 
   const planned = useRoutes().get(id);
   const route = useMemo<import("@/lib/lanes").Route>(
@@ -73,6 +72,7 @@ export function LabeledEdge({
         edgeData.midY,
         edgeData.lane ?? 0,
         { sourceId: source, targetId: target },
+        clearance,
       ),
     [
       planned,
@@ -88,6 +88,7 @@ export function LabeledEdge({
       edgeData.midX,
       edgeData.midY,
       edgeData.lane,
+      clearance,
     ],
   );
 
@@ -118,7 +119,7 @@ export function LabeledEdge({
       const p = screenToFlowPosition({ x: ev.clientX, y: ev.clientY });
       updateEdgeData(
         id,
-        axis === "x" ? { midX: snap(p.x) } : { midY: snap(p.y) },
+        axis === "x" ? { midX: snap(p.x, grid) } : { midY: snap(p.y, grid) },
       );
     };
     const up = () => {
@@ -184,7 +185,11 @@ export function LabeledEdge({
 
   return (
     <>
-      <BaseEdge id={id} path={path} markerEnd={markerEnd} style={style} />
+      <BaseEdge id={id} path={path} markerEnd={markerEnd} style={{ ...style, strokeWidth }} />
+      {route.junctions && Array.from(route.junctions, ([key, point]) => (
+        <circle key={key} data-cable-junction="" cx={point.x} cy={point.y} r={Math.max(4.5, strokeWidth)}
+          fill="var(--foreground)" stroke="var(--background)" strokeWidth={1.5} pointerEvents="none" />
+      ))}
       {/* Wide invisible stroke: hover target and click surface for the cable. */}
       <path
         d={roundedPath(route.points, corner)}
