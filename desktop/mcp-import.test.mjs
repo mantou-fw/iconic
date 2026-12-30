@@ -3,6 +3,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'node:http';
 import { execFile } from 'node:child_process';
@@ -36,6 +37,22 @@ test('MCP extracts schema inputs, reads state first and preserves evidence in th
   const invalid = await client.callTool({ name: 'import_product', arguments: { ...product, provenance: undefined } });
   expect(invalid.isError).toBe(true);
   expect(call).not.toHaveBeenCalled();
+});
+
+test('MCP advertises reviewed imports and forwards conflicting claims for approval', async () => {
+  const draft = JSON.parse(readFileSync(new URL('../examples/datasheets/endpoint.json', import.meta.url), 'utf8'));
+  const call = vi.fn(async command => ({
+    ok: true, detail: command.type === 'import_product' ? { status: 'awaiting_review', importId: command.review.importId } : undefined,
+  }));
+  const client = await connect(call);
+  const { tools } = await client.listTools();
+  const tool = tools.find(candidate => candidate.name === 'import_product');
+  expect(tool.inputSchema.properties.review.properties.ports).toBeDefined();
+  const reply = await client.callTool({ name: 'import_product', arguments: draft });
+  expect(reply.isError).not.toBe(true);
+  expect(JSON.parse(reply.content[0].text).detail).toEqual({ status: 'awaiting_review', importId: draft.review.importId });
+  expect(call.mock.calls.map(([command]) => command.type)).toEqual(['get_state', 'import_product']);
+  expect(call.mock.calls[1][0].review).toEqual(draft.review);
 });
 
 test('MCP reads both states and sends one room command with safe defaults', async () => {

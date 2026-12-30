@@ -1,6 +1,6 @@
 import { sheetSchema } from "./sheet";
 import { z } from "zod";
-import { provenanceSchema, roomDimensionsSchema, roomItemSchema } from "../../shared/ai-imports.mjs";
+import { datasheetReviewSchema, devicePowerSchema, provenanceSchema, roomDimensionsSchema, roomItemSchema } from "../../shared/ai-imports.mjs";
 
 import { t } from "./i18n";
 import { networkModes } from "./switch-schedule";
@@ -29,6 +29,7 @@ const device = z.looseObject({
   fields: z.array(z.looseObject({ id: id.optional(), name: text.optional(), type: text.optional() })).optional(),
   dimensions: z.looseObject({ w: positive, h: positive, d: positive }).partial().optional(),
   rackUnits: positive.optional(), provenance: provenanceSchema.optional(),
+  powerCapabilities: devicePowerSchema.optional(), datasheetReview: datasheetReviewSchema.optional(),
 });
 const linkStatus = z.enum(["needs-review", "unlinked"]).optional();
 const rack = z.looseObject({

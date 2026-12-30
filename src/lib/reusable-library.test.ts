@@ -3,6 +3,8 @@ import { Database } from "@couchbase/lite-js";
 import { indexedDB, IDBKeyRange } from "fake-indexeddb";
 import { afterEach, expect, test } from "vitest";
 import { deviceDefinition, instantiateDevice, libraryFile, parseLibrary, ReusableLibrary, templateItems } from "./reusable-library";
+import { readReview } from "./datasheet-review";
+import switchFixture from "../../examples/datasheets/switch.json";
 import { DEFAULT_ROOM, makeRoomItem } from "./room";
 import type { AVDeviceData } from "@/components/nodes/av-device-node";
 
@@ -49,4 +51,30 @@ test("room templates clone placement and use new identities without cross-projec
   expect(first).toMatchObject({ id: "first", label: "Authored label", linkStatus: "unlinked" });
   expect(first.deviceId).toBeUndefined();
   expect(source.deviceId).toBe("original-device");
+});
+
+test("reviews update the chosen model revision explicitly and safely replay approval", async () => {
+  const library = await ReusableLibrary.open();
+  try {
+    const draft = readReview(switchFixture);
+    const first = await library.saveReviewed(draft, "Reviewed switch");
+    const [entry] = first;
+    expect(first).toHaveLength(1);
+    const current = entry!.revisions[0]!.content;
+    if (current.kind !== "device") throw new Error("Expected a device definition");
+    expect(current.device.ports[0]?.id).toBe("ethernet-1");
+    expect(await library.saveReviewed(readReview(switchFixture), "Reviewed switch")).toEqual(first);
+    const revision = readReview({ ...switchFixture, review: { ...switchFixture.review, importId: "switch-revision-2" } });
+    const target = { id: entry!.id, version: 1 };
+    const revised = await library.saveReviewed(revision, entry!.name, target);
+    expect(revised[0]?.revisions).toHaveLength(2);
+    expect(revised[0]?.revisions[0]).toEqual(entry!.revisions[0]);
+    expect(await library.saveReviewed(revision, entry!.name, target)).toEqual(revised);
+    await expect(library.saveReviewed({ ...revision, model: "other model" }, entry!.name, target)).rejects.toThrow("datasheetReview.reusedId");
+    const stale = { ...revision, review: { ...revision.review, importId: "switch-revision-stale" } };
+    await expect(library.saveReviewed(stale, entry!.name, target)).rejects.toThrow("datasheetReview.changed");
+    await expect(library.saveReviewed({ ...stale, model: "other model" }, entry!.name, { ...target, version: 2 })).rejects.toThrow("datasheetReview.changed");
+    expect(await library.list()).toEqual(revised);
+    expect(parseLibrary(JSON.stringify(libraryFile(revised))).entries).toEqual(revised);
+  } finally { library.close(); }
 });

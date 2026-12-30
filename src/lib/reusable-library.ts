@@ -1,6 +1,7 @@
 import { ConflictError, Database, DocID } from "@couchbase/lite-js";
 import { z } from "zod";
 import type { AVDeviceData, DevicePort } from "@/components/nodes/av-device-node";
+import { approvedDefinition, sameModel, type ReviewedProduct } from "./datasheet-review";
 import { parseProject } from "./project";
 import type { RoomItem, RoomSpec } from "./room";
 import type { SignalDef } from "./signal-types";
@@ -9,7 +10,7 @@ export type LibraryContent =
   | { kind: "device"; device: AVDeviceData; signals: SignalDef[] }
   | { kind: "room"; room: RoomSpec; items: RoomItem[] };
 
-export type LibraryRevision = { number: number; createdAt: string; content: LibraryContent };
+export type LibraryRevision = { number: number; createdAt: string; content: LibraryContent; datasheetImportId?: string };
 export type LibraryEntry = { id: string; name: string; favorite: boolean; lastUsed: string; revisions: LibraryRevision[] };
 type LibraryFile = { kind: "iconic-library"; version: 1; entries: LibraryEntry[] };
 type LibraryDocument = { payload: string };
@@ -41,7 +42,7 @@ const fileSchema = z.object({
     name: z.string().trim().min(1).max(200),
     favorite: z.boolean(),
     lastUsed: z.string(),
-    revisions: z.array(z.object({ number: z.number().int().positive(), createdAt: z.string(), content: contentSchema })).min(1),
+    revisions: z.array(z.object({ number: z.number().int().positive(), createdAt: z.string(), content: contentSchema, datasheetImportId: z.string().optional() })).min(1),
   })),
 }).superRefine((file, context) => {
   const ids = new Set<string>();
@@ -92,6 +93,24 @@ export function instantiateDevice(definition: AVDeviceData, tag: string, nextId:
   };
 }
 
+function reviewedContent(product: ReviewedProduct): LibraryContent {
+  return contentSchema.parse(deviceDefinition(approvedDefinition(product), []));
+}
+
+function alreadyReviewed(items: LibraryEntry[], product: ReviewedProduct) {
+  const revision = items.flatMap(entry => entry.revisions)
+    .find(candidate => candidate.datasheetImportId === product.review.importId);
+  if (!revision) return false;
+  const stored = revision.content.kind === "device" ? revision.content.device : undefined;
+  if (!stored || stored.tag !== product.tag || stored.name !== product.name ||
+      stored.manufacturer !== product.manufacturer || stored.model !== product.model ||
+      JSON.stringify(stored.provenance) !== JSON.stringify(product.provenance) ||
+      JSON.stringify(stored.datasheetReview) !== JSON.stringify(product.review)) {
+    throw new Error("datasheetReview.reusedId");
+  }
+  return true;
+}
+
 export class ReusableLibrary {
   private constructor(private database: Database<{ library: LibraryDocument }>) {}
   static async open() {
@@ -103,13 +122,13 @@ export class ReusableLibrary {
     const doc = await this.database.collections.library.getDocument(DocID("entries"));
     return doc ? parseLibrary(doc.payload).entries : [];
   }
-  private async change(action: (items: LibraryEntry[]) => void) {
+  private async change(action: (items: LibraryEntry[]) => false | void) {
     const collection = this.database.collections.library;
     for (let attempt = 0; ; attempt++) {
       const doc = await collection.getDocument(DocID("entries")) ??
         collection.createDocument(DocID("entries"), { payload: JSON.stringify(libraryFile([])) });
       const items = parseLibrary(doc.payload).entries;
-      action(items);
+      if (action(items) === false) return items;
       doc.payload = JSON.stringify(libraryFile(items));
       try { await collection.save(doc); return items; }
       catch (error) { if (!(error instanceof ConflictError) || attempt >= 4) throw error; }
@@ -131,6 +150,34 @@ export class ReusableLibrary {
       entry.revisions.push({ number: entry.revisions.length + 1, createdAt, content: checked });
     });
   }
+  async isReviewed(product: ReviewedProduct) {
+    return alreadyReviewed(await this.list(), product);
+  }
+
+  saveReviewed(product: ReviewedProduct, name: string, target?: { id: string; version: number }) {
+    const trimmed = name.trim();
+    if (!trimmed || trimmed.length > 200) throw new Error("datasheetReview.invalidName");
+    const content = reviewedContent(product);
+    const importId = product.review.importId;
+    const id = crypto.randomUUID();
+    const createdAt = new Date().toISOString();
+    return this.change(items => {
+      if (alreadyReviewed(items, product)) return false;
+      if (!target) {
+        items.push({
+          id, name: trimmed, favorite: false, lastUsed: "",
+          revisions: [{ number: 1, createdAt, content, datasheetImportId: importId }],
+        });
+        return;
+      }
+      const entry = items.find(item => item.id === target.id);
+      const latest = entry?.revisions.at(-1);
+      if (!entry || latest?.number !== target.version || latest.content.kind !== "device" ||
+          !sameModel(latest.content.device, product)) throw new Error("datasheetReview.changed");
+      entry.revisions.push({ number: latest.number + 1, createdAt, content, datasheetImportId: importId });
+    });
+  }
+
   setFavorite(id: string, favorite: boolean) {
     return this.change(items => {
       const entry = items.find(item => item.id === id);

@@ -1,0 +1,94 @@
+{
+  "tag": "EP-01",
+  "name": "Example Labs audio endpoint",
+  "manufacturer": "Example Labs",
+  "model": "AE-100",
+  "inputs": [],
+  "outputs": [],
+  "provenance": {
+    "sources": [
+      {
+        "label": "Example endpoint specification, p. 1",
+        "excerpt": "RJ45 network port, 100 Mbps. Powered by PoE. Supports Dante audio."
+      },
+      {
+        "label": "Example endpoint quick-start, p. 3",
+        "excerpt": "Network link up to 1000 Mbps. No power class listed."
+      },
+      {
+        "label": "Installer's note",
+        "excerpt": "Might use up to 13 W under full load. Confirm against exact hardware revision."
+      }
+    ],
+    "confidence": "medium",
+    "assumptions": [
+      "The conflicting link speeds may refer to different hardware revisions.",
+      "The bracket and enclosure dimensions were unavailable."
+    ]
+  },
+  "review": {
+    "importId": "example-endpoint-ae100-v1",
+    "ports": [
+      {
+        "key": "network",
+        "label": "Network",
+        "dir": "both",
+        "signal": "network",
+        "connector": [
+          {
+            "value": "RJ45",
+            "source": 0,
+            "basis": "published",
+            "confidence": "high"
+          }
+        ],
+        "speedMbps": [
+          {
+            "value": 100,
+            "source": 0,
+            "basis": "published",
+            "confidence": "high"
+          },
+          {
+            "value": 1000,
+            "source": 1,
+            "basis": "published",
+            "confidence": "high"
+          }
+        ],
+        "protocols": [
+          {
+            "value": [
+              "Dante"
+            ],
+            "source": 0,
+            "basis": "published",
+            "confidence": "high"
+          }
+        ],
+        "poeRole": [
+          {
+            "value": "sink",
+            "source": 0,
+            "basis": "published",
+            "confidence": "high"
+          }
+        ],
+        "poeWatts": [
+          {
+            "value": 13,
+            "source": 2,
+            "basis": "assumed",
+            "confidence": "low"
+          }
+        ]
+      },
+      {
+        "key": "audio-output",
+        "label": "Analog Out",
+        "dir": "out",
+        "signal": "audio"
+      }
+    ]
+  }
+}
