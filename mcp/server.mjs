@@ -94,6 +94,16 @@ server.registerTool(
 );
 
 server.registerTool(
+  "get_switch_schedule",
+  {
+    description: "Read the active drawing’s switch schedule: physical ports, patch peers and stable IDs, configured assignments, and declared port speeds. Spare and conflicting ports are included.",
+    inputSchema: {},
+    annotations: { readOnlyHint: true },
+  },
+  async () => text((await call({ type: "get_switch_schedule" })).detail),
+);
+
+server.registerTool(
   "compare_versions",
   {
     description: "List retained version IDs with no arguments. Compare from against the working drawing, or pass from and to IDs. Read only.",

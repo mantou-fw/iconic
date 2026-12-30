@@ -3,6 +3,7 @@ import { z } from "zod";
 import { datasheetReviewSchema, devicePowerSchema, provenanceSchema, roomDimensionsSchema, roomItemSchema } from "../../shared/ai-imports.mjs";
 
 import { t } from "./i18n";
+import { networkModes } from "./switch-schedule";
 
 const id = z.string().refine((value) => value.trim().length > 0);
 const text = z.string();
@@ -18,12 +19,12 @@ const port = z.looseObject({
     protocols: z.array(id).optional(), speedMbps: positive.optional(),
     power: z.object({ role: z.enum(["source", "sink"]), watts: number.nonnegative().optional() }).optional(),
   }).optional(),
-  assignment: z.object({ address: text.optional(), vlan: z.number().int().min(1).max(4094).optional() }).optional(),
+  assignment: z.object({ address: text.optional(), mode: z.enum(networkModes).optional(), vlan: z.number().int().min(1).max(4094).optional() }).optional(),
   connector: text.optional(), signal: id.optional(),
 });
 const device = z.looseObject({
   tag: text.optional(), name: text.optional(), manufacturer: text.optional(), model: text.optional(),
-  label: text.optional(), v: number.optional(),
+  label: text.optional(), v: number.optional(), networkSwitch: z.boolean().optional(),
   ports: z.array(port).optional(),
   fields: z.array(z.looseObject({ id: id.optional(), name: text.optional(), type: text.optional() })).optional(),
   dimensions: z.looseObject({ w: positive, h: positive, d: positive }).partial().optional(),

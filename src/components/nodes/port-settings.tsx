@@ -1,9 +1,11 @@
-import { useEffect, useRef } from "react";
+import { useContext, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useReactFlow } from "@xyflow/react";
 import { useT } from "@/lib/i18n";
 import type { DevicePort } from "./av-device-node";
 
+import { NetworkDrawingContext } from "../network-drawing-context";
+import { isNetworkSwitch } from "@/lib/switch-schedule";
 import { useSignals } from "@/lib/signal-types";
 type Props = { remove?: () => void; nodeId: string; port: DevicePort; save: (patch: Partial<DevicePort>) => void; close: () => void };
 
@@ -11,7 +13,9 @@ export function PortSettings({ nodeId, port, save, close, remove }: Props) {
   const t = useT();
   const signals = useSignals();
   const dialog = useRef<HTMLDialogElement>(null);
-  const { getEdges } = useReactFlow();
+  const { getEdges, getNode } = useReactFlow();
+  const { openPort } = useContext(NetworkDrawingContext);
+  const node = getNode(nodeId);
   const edges = getEdges();
   const caps = port.capabilities;
   useEffect(() => { dialog.current?.showModal(); }, []);
@@ -34,7 +38,7 @@ export function PortSettings({ nodeId, port, save, close, remove }: Props) {
               speedMbps: numeric("speed"),
               power: role ? { role, watts: numeric("power") } : undefined,
             },
-            assignment: { address: value("ip") || undefined, vlan: numeric("vlan") },
+            assignment: { ...port.assignment, address: value("ip") || undefined, vlan: numeric("vlan") },
           });
           close();
         }}>
@@ -65,7 +69,9 @@ export function PortSettings({ nodeId, port, save, close, remove }: Props) {
         <label>{t("Power (W)")}<input type="number" min="0" step="any" name="power" defaultValue={caps?.power?.watts} /></label>
         <label>{t("Project IP address")}<input name="ip" defaultValue={port.assignment?.address} /></label>
         <label>VLAN<input type="number" min="1" max="4094" name="vlan" defaultValue={port.assignment?.vlan} /></label>
-        <div className="flex justify-end gap-4">
+        <div className="flex flex-wrap justify-end gap-4">
+          {openPort && node && isNetworkSwitch(node) && <button type="button" className="mr-auto text-primary"
+            onClick={() => { close(); openPort({ deviceId: nodeId, portId: port.id }); }}>{t("network.viewPort")}</button>}
           {remove && <button type="button" onClick={remove}>{t("Remove port")}</button>}
           <button type="button" onClick={close}>{t("Cancel")}</button>
           <button className="rounded bg-primary px-3 py-1 text-primary-foreground">{t("Apply")}</button>

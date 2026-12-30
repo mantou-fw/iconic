@@ -20,6 +20,7 @@ export function validateActions(actions) {
         case 'import_product': productSchema.parse(cmd); break;
         case 'import_room_layout': roomImportSchema.parse(cmd); break;
         case 'get_state': case 'get_room': case 'get_project_context': case 'clear': case 'clear_room': case 'layout': break;
+        case 'get_switch_schedule': valid &&= Object.keys(cmd).every(key => key === "type"); break;
         case 'compare_versions':
           valid &&= ['from', 'to'].every(key => optional(cmd[key], v => text(v) && v.trim().length > 0))
             && (cmd.to === undefined || cmd.from !== undefined);
