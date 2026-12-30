@@ -22,13 +22,19 @@ function canonical(value: Value) {
   return value;
 }
 
-export function evaluateClaims<T extends Value>(claims?: Claim<T>[]) {
+export function assessClaims<T extends Value>(claims?: Claim<T>[]) {
   const factual = claims?.filter(claim => claim.basis !== "assumed") ?? [];
   const values = new Set(factual.map(claim => JSON.stringify(canonical(claim.value))));
   const candidate = factual.find(claim => claim.confidence === "high") ?? factual.find(claim => claim.confidence === "medium");
   if (values.size > 1) return { status: "conflict" } as const;
   if (!candidate) return { status: claims?.length ? "unverified" : "unknown" } as const;
-  return { status: "supported", value: candidate.value } as const;
+  return { status: "supported", claim: candidate } as const;
+}
+
+export function evaluateClaims<T extends Value>(claims?: Claim<T>[]) {
+  const { status, claim } = assessClaims(claims);
+  if (status === "supported") return { status, value: claim.value } as const;
+  return { status } as const;
 }
 
 export function sameModel(a: { manufacturer: string; model: string }, b: { manufacturer: string; model: string }) {
