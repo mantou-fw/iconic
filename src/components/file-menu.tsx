@@ -18,6 +18,7 @@ import {
   PenTool,
   Save,
   Sheet,
+  SlidersHorizontal,
   Sun,
   Waypoints,
 } from "lucide-react";
@@ -78,6 +79,7 @@ function Item({
 export function FileMenu({
   onProjects,
   onSheet,
+  onDrawingStyle,
   onReview,
   onLibrary,
   onDatasheets,
@@ -95,6 +97,7 @@ export function FileMenu({
 }: {
   onProjects: () => void;
   onSheet: () => void;
+  onDrawingStyle: () => void;
   onReview: () => void;
   onLibrary: () => void;
   onDatasheets: () => void;
@@ -187,6 +190,7 @@ export function FileMenu({
             />
             <div className="my-1 h-px bg-[var(--hairline)]" />
             <Item icon={Sheet} label={t("Drawing sheet")} onClick={run(onSheet)} />
+            <Item icon={SlidersHorizontal} label={t("drawingStyle.title")} onClick={run(onDrawingStyle)} />
             <Item icon={ClipboardCheck} label={t("Drawing checks")} onClick={run(onReview)} />
             <Item icon={LibraryBig} label={t("Reusable library")} onClick={run(onLibrary)} />
             <Item icon={FileSearch} label={t("datasheetReview.title")} onClick={run(onDatasheets)} />

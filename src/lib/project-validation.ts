@@ -1,5 +1,6 @@
 import { titleBlockSchema } from "./title-block-data";
 import { sheetSchema } from "./sheet";
+import { drawingStyleSchema } from "./drawing-style";
 import { z } from "zod";
 import { datasheetReviewSchema, devicePowerSchema, provenanceSchema, roomDimensionsSchema, roomItemSchema } from "../../shared/ai-imports.mjs";
 
@@ -68,6 +69,7 @@ const drawing = z.looseObject({ id, points: z.array(position).min(1), color: tex
 const settings = z.looseObject({
   id: z.literal("tools"), penColor: text, penWidth: positive, textColor: text,
   textSize: positive, memoColor: text, snapToGrid: z.boolean(), gridSize: positive, sheet: sheetSchema.optional(), lineJumps: z.boolean().optional(), laneGap: number.min(4).max(80).optional(),
+  drawingStyle: drawingStyleSchema.optional(),
 }).partial();
 const signal = z.looseObject({ key: id, label: text, short: text, color: text });
 const room = roomDimensionsSchema.extend({
