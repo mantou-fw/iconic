@@ -16,6 +16,7 @@ import {
 import { tagKey } from "@/lib/device-identity";
 import { useDeviceIdentity } from "@/components/device-identity-context";
 import { cn } from "@/lib/utils";
+import type { DatasheetReview, DevicePower } from "@/lib/datasheet-review";
 import type { ProductImport } from "@/lib/ai-imports";
 import { ImportEvidence } from "@/components/import-evidence";
 
@@ -40,6 +41,8 @@ export type AVDeviceData = {
   provenance?: ProductImport['provenance'];
   dimensions?: ProductImport['dimensions'];
   rackUnits?: number;
+  powerCapabilities?: DevicePower;
+  datasheetReview?: DatasheetReview;
   /** Drawing reference designator, e.g. "DSP-01". */
   tag: string;
   name: string;

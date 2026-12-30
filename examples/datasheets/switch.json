@@ -1,0 +1,193 @@
+{
+  "tag": "SW-01",
+  "name": "Example Labs PoE switch",
+  "manufacturer": "Example Labs",
+  "model": "SW-402P",
+  "inputs": [],
+  "outputs": [],
+  "provenance": {
+    "sources": [
+      {
+        "label": "Example switch datasheet, p. 2",
+        "excerpt": "Ports 1 and 2 are 1000 Mbps RJ45 PSE ports with a 30 W limit per port. Uplink A is a 10 Gb/s SFP+ cage."
+      },
+      {
+        "label": "Example switch installation guide, p. 4",
+        "excerpt": "Chassis is 1U, 440 × 44 × 210 mm. Maximum input draw 95 W, shared PoE budget 60 W."
+      }
+    ],
+    "confidence": "high",
+    "assumptions": [
+      "The uplink transceiver is selected separately. The compatibility list was unavailable."
+    ]
+  },
+  "review": {
+    "importId": "example-switch-402p-v1",
+    "ports": [
+      {
+        "key": "ethernet-1",
+        "label": "Port 1",
+        "dir": "both",
+        "signal": "network",
+        "connector": [
+          {
+            "value": "RJ45",
+            "source": 0,
+            "basis": "published",
+            "confidence": "high"
+          }
+        ],
+        "speedMbps": [
+          {
+            "value": 1000,
+            "source": 0,
+            "basis": "published",
+            "confidence": "high"
+          }
+        ],
+        "protocols": [
+          {
+            "value": [
+              "IEEE 802.3ab",
+              "IEEE 802.3at"
+            ],
+            "source": 0,
+            "basis": "published",
+            "confidence": "high"
+          }
+        ],
+        "poeRole": [
+          {
+            "value": "source",
+            "source": 0,
+            "basis": "published",
+            "confidence": "high"
+          }
+        ],
+        "poeWatts": [
+          {
+            "value": 30,
+            "source": 0,
+            "basis": "published",
+            "confidence": "high"
+          }
+        ]
+      },
+      {
+        "key": "ethernet-2",
+        "label": "Port 2",
+        "dir": "both",
+        "signal": "network",
+        "connector": [
+          {
+            "value": "RJ45",
+            "source": 0,
+            "basis": "published",
+            "confidence": "high"
+          }
+        ],
+        "speedMbps": [
+          {
+            "value": 1000,
+            "source": 0,
+            "basis": "published",
+            "confidence": "high"
+          }
+        ],
+        "protocols": [
+          {
+            "value": [
+              "IEEE 802.3ab",
+              "IEEE 802.3at"
+            ],
+            "source": 0,
+            "basis": "published",
+            "confidence": "high"
+          }
+        ],
+        "poeRole": [
+          {
+            "value": "source",
+            "source": 0,
+            "basis": "published",
+            "confidence": "high"
+          }
+        ],
+        "poeWatts": [
+          {
+            "value": 30,
+            "source": 0,
+            "basis": "published",
+            "confidence": "high"
+          }
+        ]
+      },
+      {
+        "key": "sfp-a",
+        "label": "Uplink A",
+        "dir": "both",
+        "signal": "network",
+        "connector": [
+          {
+            "value": "SFP+",
+            "source": 0,
+            "basis": "published",
+            "confidence": "high"
+          }
+        ],
+        "speedMbps": [
+          {
+            "value": 10000,
+            "source": 0,
+            "basis": "published",
+            "confidence": "high"
+          }
+        ],
+        "poeRole": [
+          {
+            "value": "none",
+            "source": 0,
+            "basis": "published",
+            "confidence": "high"
+          }
+        ]
+      }
+    ],
+    "rackUnits": [
+      {
+        "value": 1,
+        "source": 1,
+        "basis": "published",
+        "confidence": "high"
+      }
+    ],
+    "dimensions": [
+      {
+        "value": {
+          "w": 0.44,
+          "h": 0.044,
+          "d": 0.21
+        },
+        "source": 1,
+        "basis": "published",
+        "confidence": "high"
+      }
+    ],
+    "maxDrawWatts": [
+      {
+        "value": 95,
+        "source": 1,
+        "basis": "published",
+        "confidence": "high"
+      }
+    ],
+    "poeBudgetWatts": [
+      {
+        "value": 60,
+        "source": 1,
+        "basis": "published",
+        "confidence": "high"
+      }
+    ]
+  }
+}
